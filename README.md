@@ -1,0 +1,30 @@
+# Bridge
+
+Puente entre Claude (en la nube) y aparatos cercanos a tu celular: Bluetooth clásico,
+Bluetooth LE y red local. Nació del puente de NavBie (`hola-ktm`) y es independiente.
+
+```
+Claude ──CMD──▶ issue de GitHub (buzón, repo PRIVADO) ◀──lee── App Bridge ──▶ aparato
+       ◀─RESP──                                       ──escribe─▶
+```
+
+- **App Android** (`app/`): lee comandos del buzón, revisa permisos, los ejecuta y responde.
+- **Cliente de Claude** (`tools/bridge.py`): publica comandos y espera respuestas.
+- **Protocolo**: `docs/PROTOCOLO.md`. **Plan por etapas**: `docs/PLAN.md`. **Estado**: `docs/ESTADO.md`.
+
+## Seguridad
+
+- El repo debe ser **privado**; si es público, la app no arranca el puente.
+- Solo se aceptan comandos escritos por el usuario autorizado (por defecto `Enzohenr`).
+- No se ejecutan comandos escritos antes de encender el puente.
+- Nada que escriba en un aparato pasa sin permiso dado **en el celular** (etapa 2 en adelante;
+  hasta entonces toda escritura responde `BLOQUEADO`). Ningún comando puede cambiar permisos.
+- Todo queda en el registro del celular (`files/registro/AAAA-MM-DD.jsonl`).
+- Sin tokens ni llaves en el código: el token se escribe en la app y se guarda cifrado;
+  la llave de firma del APK vive en los secretos del repo (`BRIDGE_KEYSTORE_B64`, `BRIDGE_KEYSTORE_PASS`).
+- Botón **Cortar todo** en la notificación: apaga el puente y cierra todas las conexiones.
+
+## Token de GitHub (lo crea Enzo)
+
+Token *fine-grained*, solo para el repo `Enzohenr/bridge`, con permiso **Issues: Read and write**
+(Metadata: read se agrega solo). Se pega en la app → Guardar.

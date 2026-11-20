@@ -1,0 +1,80 @@
+package com.enzohenr.bridge
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Ajustes guardados en el celular. El token va cifrado con una llave del chip seguro. */
+class Settings(ctx: Context) {
+    private val p = ctx.applicationContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
+
+    var repo: String
+        get() = p.getString("repo", null) ?: "Enzohenr/bridge"
+        set(v) = p.edit().putString("repo", v.trim()).apply()
+
+    /** Único usuario de GitHub cuyos comandos se aceptan. */
+    var allowedLogin: String
+        get() = p.getString("login", null) ?: "Enzohenr"
+        set(v) = p.edit().putString("login", v.trim()).apply()
+
+    /** Issue donde la app avisa que se encendió. */
+    var controlIssue: Int
+        get() = p.getInt("control", 1)
+        set(v) = p.edit().putInt("control", v).apply()
+
+    var token: String
+        get() = p.getString("token_enc", null)?.let { Secrets.decrypt(it) } ?: ""
+        set(v) = p.edit().putString("token_enc", if (v.isBlank()) null else Secrets.encrypt(v.trim())).apply()
+
+    val hasToken: Boolean get() = token.isNotBlank()
+
+    /** Interruptor principal del puente. */
+    var on: Boolean
+        get() = p.getBoolean("on", false)
+        set(v) = p.edit().putBoolean("on", v).apply()
+
+    /** Último comentario procesado (para no repetir comandos tras un reinicio). */
+    var lastId: Long
+        get() = p.getLong("last_id", 0L)
+        set(v) = p.edit().putLong("last_id", v).apply()
+}
+
+/** Cifra con AES-GCM usando una llave guardada en el almacén seguro de Android (no se puede extraer). */
+object Secrets {
+    private const val ALIAS = "bridge_token_key"
+
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        g.init(
+            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build()
+        )
+        return g.generateKey()
+    }
+
+    fun encrypt(plain: String): String {
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, key())
+        val ct = c.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(c.iv + ct, Base64.NO_WRAP)
+    }
+
+    fun decrypt(s: String): String? = try {
+        val b = Base64.decode(s, Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12))
+        String(c.doFinal(b, 12, b.size - 12), Charsets.UTF_8)
+    } catch (_: Exception) {
+        null
+    }
+}
