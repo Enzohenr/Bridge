@@ -13,3 +13,5 @@ Buzón + `ping` + `help`. Escrituras bloqueadas por diseño hasta la etapa 2.
 - `RESP inicio` OK; `ping`, `help` y errores (`MAL_FORMADO`) OK.
 - Ida y vuelta: ~1,4 s con el puente activo (revisa cada 1 s); ~5,5 s el primer comando desde reposo (5 s).
 - Tres comandos juntos: respuestas a 1,4 / 2,7 / 4,1 s (cada respuesta publicada tarda ~1,3 s).
+- Pantalla apagada ~30 min: sigue vivo. Primer `ping` 7,0 s; en reposo revisó en promedio cada ~8 s
+  (Android lo frena un poco). Las 250 consultas sin cambios no gastaron cupo (quedaban 4.980/5.000).
