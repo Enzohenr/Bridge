@@ -8,3 +8,8 @@
 
 ## Versión actual: v0.1.0 (etapa 1)
 Buzón + `ping` + `help`. Escrituras bloqueadas por diseño hasta la etapa 2.
+
+### Prueba 21-11-2026 (v0.1.0, S24)
+- `RESP inicio` OK; `ping`, `help` y errores (`MAL_FORMADO`) OK.
+- Ida y vuelta: ~1,4 s con el puente activo (revisa cada 1 s); ~5,5 s el primer comando desde reposo (5 s).
+- Tres comandos juntos: respuestas a 1,4 / 2,7 / 4,1 s (cada respuesta publicada tarda ~1,3 s).
