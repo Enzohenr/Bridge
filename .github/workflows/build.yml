@@ -2,6 +2,8 @@ name: Compilar APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,7 +33,20 @@ jobs:
         run: |
           V=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           cp app/build/outputs/apk/debug/app-debug.apk "Bridge-$V.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk Bridge.apk
+          echo "V=$V" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
           name: Bridge-apk
           path: Bridge-*.apk
+      - name: Publicar la versión (link directo al APK)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Instalar: descarga Bridge-$V.apk y ábrelo. Se instala encima de la versión anterior."
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" "Bridge-$V.apk" Bridge.apk --clobber
+          else
+            gh release create "v$V" "Bridge-$V.apk" Bridge.apk --title "Bridge $V" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
