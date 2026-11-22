@@ -33,10 +33,10 @@ BB 0C 08 | 80 25 90 3D 00 FC A3 BA | 00 BB
 
 ## Pruebas (22-11-2026)
 - Volumen +: no manda nada por SPP (va por AVRCP).
-- Botón de intercom (ranura A–E, por confirmar cuál): `01` pasa a `00` al apretar y vuelve a `01` solo 18,6 s después
+- Botón **B** (ranura de intercom B): `01` pasa a `00` al apretar y vuelve a `01` solo 18,6 s después
   (busca al otro casco, no lo encuentra y desiste). Tiene avisos de voz.
 - El canal se cortó una vez durante la ráfaga de botones (causa no identificada).
 
 ## Próximos pasos
-- Confirmar qué letra se apretó y qué dijo la voz.
+- Probar A, C, D, E: ¿cambia otro byte de la trama 01 o de la 03?
 - Capturar con el registro HCI de Android lo que la app SafeRiding envía (preguntas/órdenes del protocolo).
