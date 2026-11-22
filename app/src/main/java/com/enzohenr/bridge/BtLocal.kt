@@ -108,11 +108,15 @@ class BtLocal(private val ctx: Context, private val onUpdate: () -> Unit) {
 
     companion object {
         /** ¿El aparato emparejado está conectado ahora? null si no se puede saber. */
-        fun isConnected(ctx: Context, mac: String): Boolean? = try {
-            val bt = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return null
-            if (!BluetoothAdapter.checkBluetoothAddress(mac)) return null
-            BluetoothDevice::class.java.getMethod("isConnected").invoke(bt.getRemoteDevice(mac)) as Boolean
-        } catch (_: Exception) { null }
+        fun isConnected(ctx: Context, mac: String): Boolean? {
+            return try {
+                val bt = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return null
+                if (!BluetoothAdapter.checkBluetoothAddress(mac)) return null
+                BluetoothDevice::class.java.getMethod("isConnected").invoke(bt.getRemoteDevice(mac)) as Boolean
+            } catch (_: Exception) {
+                null
+            }
+        }
 
         @Suppress("DEPRECATION")
         private fun device(i: Intent): BluetoothDevice? =
