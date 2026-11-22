@@ -28,3 +28,13 @@ para armar después su hoja técnica. Cortar todo baja Interactuar → Escuchar.
 - `loop:prueba`: descubierto → Bloqueado (`BLOQUEADO` al leer) → Escuchar (info/read OK, write bloqueado)
   → Interactuar (write "HOLA" OK, eco `484F4C41` leído). Catálogo con 4 entradas y notas, visible en la app.
 - Cortar todo: apagó el puente y bajó el aparato de Interactuar a Escuchar.
+
+### Pendientes de experiencia de usuario (pedidos por Enzo, para la próxima entrega)
+- Lista de aparatos compacta: las opciones (niveles, catálogo) solo en el aparato seleccionado.
+- Ordenar: conectados y con permiso arriba; botón Olvidar.
+- Elegir/conectar aparatos desde la misma app (buscar cercanos, emparejar, conectar), sin pasar por Ajustes de Android.
+
+### Prueba 22-11-2026 (v0.3.0) — JBL Go 3 (F8:5C:7D:D0:3F:09)
+- `bonded`: 11 aparatos emparejados, todos anotados como Bloqueado.
+- JBL Go 3: clase 0x414 (audio, parlante). Servicios SDP: solo A2DP (receptor) y AVRCP. Batería: no informada.
+- Sin canal de datos: SPP (1101) rechazado y canales RFCOMM 1–5 rechazados (el método interno funciona).
