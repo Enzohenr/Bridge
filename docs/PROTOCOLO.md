@@ -46,14 +46,16 @@ Lo que se hace en Escuchar e Interactuar queda en el **catálogo** del aparato
 
 Identificador de aparato: `<transporte>:<dev>`, p. ej. `loop:prueba`, `rfcomm:AA:BB:CC:DD:EE:FF`.
 
-## Operaciones disponibles (v0.3)
+## Operaciones disponibles (v0.4)
 | t | op | Grupo | Qué hace |
 |---|---|---|---|
 | sys | ping | general | Estado del puente |
 | sys | help | general | Transportes y operaciones por grupo |
 | sys | devices | general | Aparatos conocidos con su nivel y tamaño de catálogo |
 | sys | catalog | general | `args: {"id":"loop:prueba","max":50}`: últimas entradas del catálogo (no si está Bloqueado) |
-| loop | discover | general | Encuentra el aparato de prueba `prueba` |
+| sys | knowledge | general | `args: {"id":"rfcomm:AA:.."}`: conocimiento de sus categorías (sin id: todo) |
+| sys | report | general | `args: {"id":"rfcomm:AA:.."}`: último borrador de hoja técnica de la exploración |
+| loop | discover | general | (solo pruebas internas) Aparato de prueba `prueba` |
 | loop | info | escuchar | Describe el aparato de prueba |
 | loop | read | escuchar | Entrega lo recibido |
 | loop | write | interactuar | `args: {"hex":"0A0B"}`: lo guarda como eco |
@@ -68,3 +70,15 @@ Identificador de aparato: `<transporte>:<dev>`, p. ej. `loop:prueba`, `rfcomm:AA
 Eventos espontáneos de Bluetooth (conectado, desconectado, emparejamiento) se anotan solos en el
 catálogo de los aparatos que estén en Escuchar o Interactuar.
 
+
+## Conocimiento por categoría (v0.4.1)
+Lo aprendido se guarda por `tipo:<tipo>`, `fabricante:<f>`, `modelo:<f>|<m>` y `firmware:<f>|<m>|<fw>`
+(`files/conocimiento.json`): resultados de pruebas, formato de mensajes reconocido y lista negra.
+Un aparato nuevo hereda lo de su modelo, fabricante y tipo. La lista negra aplica por fabricante/modelo/firmware.
+
+## Exploración (pestaña Explorar, v0.4.1)
+Pruebas genéricas por perfil (`explore/Probes.kt`): general, puerto serie, audio. Sets: automáticas / de usuario
+(preguntas Sí/No con aviso y vibración). Riesgo 0 (no envía nada propio), 1 (controles estándar), 2 (devolver sus
+propios tipos vacíos). Nivel máximo según permiso: Escuchar → 0, Interactuar → 2. Resguardos (`explore/Guard.kt`):
+nunca protocolos de actualización de firmware (GAIA `FF 01`), máx 256 bytes, lista negra, máx 20 envíos con 2,5 s
+entre cada uno, vigilancia (si cierra el canal o se desconecta: lista negra y se detiene).

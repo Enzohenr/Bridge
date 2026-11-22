@@ -8,7 +8,14 @@
 - Entorno de Claude: solo llega a GitHub y repositorios de paquetes (no ntfy, no Cloudflare, no Firebase).
 - Claude no puede crear repos ni tocar los secretos de Actions; Enzo hace esos pasos.
 
-## Versión actual: v0.3.0 (etapa 3: Bluetooth clásico)
+## Versión actual: v0.4.1 (exploración genérica)
+v0.4.0: pestañas (Inicio · Aparatos · Explorar · Registro · Ajustes), lista compacta con Olvidar, buscar/emparejar,
+tipo de aparato (clase Bluetooth), fabricante/modelo/firmware editables; ajustes limpios (solo token + Avanzado).
+v0.4.1: Explorar + conocimiento por categoría (ver PROTOCOLO.md). Decisiones de Enzo: todo genérico y modular, nada
+específico de un aparato en el código; pruebas de usuario con pregunta Sí/No para evitar respuestas ambiguas.
+Próximo: probar JBL Go 3 (perfil audio, pruebas de usuario) y V6 Pro+ (serie, niveles 0–2). Luego BLE, red, nivel 3.
+
+### Antes: v0.3.0 (etapa 3: Bluetooth clásico)
 Enzo prefirió no interactuar con la moto: primer aparato de exploración = **parlante JBL** (modelo por confirmar con `rfcomm bonded`). También tiene Alexa (para Wi-Fi/BLE) y otro teléfono.
 
 ### Antes: v0.2.1 (etapa 2)
