@@ -42,7 +42,7 @@ class MainActivity : Activity() {
         tabs = listOf(
             HomeTab(ui, settings) { select(4) },
             DevicesTab(ui),
-            ExploreTab(ui),
+            ExploreTab(ui) { if (current != 2) select(2) else scroll.smoothScrollTo(0, 0) },
             LogTab(ui),
             SettingsTab(ui, settings),
         )

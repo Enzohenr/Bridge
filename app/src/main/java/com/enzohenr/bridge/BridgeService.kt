@@ -19,8 +19,6 @@ import org.json.JSONObject
 class BridgeService : Service() {
     private var mailbox: Mailbox? = null
     private var gh: GitHub? = null
-    private lateinit var dispatcher: Dispatcher
-    private var rfcomm: RfcommTransport? = null
     private lateinit var settings: Settings
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -29,15 +27,13 @@ class BridgeService : Service() {
         super.onCreate()
         App.init(this)
         settings = Settings(this)
-        dispatcher = Dispatcher(App.devices, App.catalog)
-        dispatcher.register(SysTransport({ status() }, dispatcher, App.devices, App.catalog))
-        rfcomm = RfcommTransport(this) { id, e -> dispatcher.observe(id, e) }.also { dispatcher.register(it) }
+        App.statusProvider = { status() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CUT) {
             settings.on = false
-            val n = App.devices.downgradeAll()
+            val n = App.cutAll()
             EventLog.add("info", "CORTAR TODO desde la notificación ($n aparato(s) bajaron a Escuchar)")
             stopSelf()
             return START_NOT_STICKY
@@ -63,7 +59,7 @@ class BridgeService : Service() {
             }
             val g = GitHub(token, settings.repo)
             gh = g
-            mailbox = Mailbox(g, settings, version(), { dispatcher.execute(it) }, { setState(it) }).also { it.start() }
+            mailbox = Mailbox(g, settings, version(), { App.dispatcher.execute(it) }, { setState(it) }).also { it.start() }
         }
         running = true
         return START_STICKY
@@ -72,8 +68,8 @@ class BridgeService : Service() {
     override fun onDestroy() {
         mailbox?.stop()
         mailbox = null
-        dispatcher.closeAll()
-        rfcomm?.shutdown()
+        App.statusProvider = null
+        App.dispatcher.closeAll()
         running = false
         state = "Apagado"
         EventLog.add("info", "Puente apagado")
@@ -94,7 +90,7 @@ class BridgeService : Service() {
             .put("github_restantes_hora", g?.rateRemaining ?: -1)
             .put("consultas_sin_cambios", g?.calls304 ?: 0)
             .put("consultas_con_datos", g?.calls200 ?: 0)
-            .put("transportes", dispatcher.all().joinToString { it.name })
+            .put("transportes", App.dispatcher.all().joinToString { it.name })
     }
 
     private fun setState(s: String) {

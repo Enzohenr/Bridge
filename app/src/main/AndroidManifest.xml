@@ -11,6 +11,8 @@
     <!-- Requisito de Android 14+ para el tipo "aparato conectado"; se concede al instalar -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Vibrar para avisar las pruebas de usuario -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Bluetooth: "Dispositivos cercanos" (Android 12+). No se usa para saber dónde estás. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />

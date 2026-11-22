@@ -65,6 +65,8 @@ class Dispatcher(private val devices: Devices, private val catalog: Catalog) {
 
         val t0 = System.currentTimeMillis()
         val r = run(t, cmd)
+        // Las lecturas sin datos no aportan al catálogo (la exploración lee seguido)
+        if (cmd.op == "read" && r.ok && r.data.toString().contains("(sin datos)")) return r
         catalog.add(
             id, JSONObject()
                 .put("tipo", if (needed == Level.ESCUCHAR) "escuchar" else "interactuar")
@@ -111,7 +113,7 @@ class SysTransport(
     private val catalog: Catalog,
 ) : Transport {
     override val name = "sys"
-    override val ops = listOf("ping", "help", "devices", "catalog")
+    override val ops = listOf("ping", "help", "devices", "catalog", "knowledge", "report")
     override val generalOps = ops.toSet()
     override val listenOps = emptySet<String>()
 
@@ -144,6 +146,25 @@ class SysTransport(
             } else {
                 val max = cmd.args.optInt("max", 50).coerceIn(1, 500)
                 Reply(Reply.OK, JSONArray(catalog.entries(id, max)))
+            }
+        }
+        "knowledge" -> {
+            // args: {"id":"rfcomm:AA:.."} → lo sabido para sus categorías; sin id → todo
+            val id = cmd.args.optString("id", "")
+            val d = if (id.isEmpty()) null else devices.get(id)
+            when {
+                id.isEmpty() -> Reply(Reply.OK, App.knowledge.all())
+                d == null -> Reply(Reply.MAL_FORMADO, msg = "aparato desconocido: $id")
+                else -> Reply(Reply.OK, App.knowledge.forDevice(d))
+            }
+        }
+        "report" -> {
+            // args: {"id":"rfcomm:AA:.."} → último informe de exploración (borrador de hoja técnica)
+            val id = cmd.args.optString("id", "")
+            when {
+                id.isEmpty() -> Reply(Reply.MAL_FORMADO, msg = "falta args.id")
+                devices.level(id) == Level.BLOQUEADO -> Reply(Reply.BLOQUEADO, msg = "$id está Bloqueado")
+                else -> App.lastReport(id)?.let { Reply(Reply.OK, it) } ?: Reply(Reply.ERROR, msg = "todavía no hay informe de $id")
             }
         }
         else -> Reply(Reply.MAL_FORMADO, msg = "op desconocida: ${cmd.op}")

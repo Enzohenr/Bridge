@@ -1,23 +1,71 @@
 package com.enzohenr.bridge
 
 import android.content.Context
+import com.enzohenr.bridge.explore.Explorer
+import com.enzohenr.bridge.explore.Knowledge
+import org.json.JSONObject
 import java.io.File
 
-/** Lo que comparten la pantalla y el servicio: la lista de aparatos y sus catálogos. */
+/**
+ * Lo que comparten la pantalla y el servicio: aparatos, catálogos, conocimiento,
+ * los transportes (a través del despachador) y la exploración en curso.
+ * Así una exploración local y los comandos de Claude pasan por las mismas reglas.
+ */
 object App {
     lateinit var devices: Devices
         private set
     lateinit var catalog: Catalog
         private set
+    lateinit var knowledge: Knowledge
+        private set
+    lateinit var dispatcher: Dispatcher
+        private set
+    lateinit var reports: File
+        private set
+    /** Contexto de la aplicación (no de una pantalla). */
+    lateinit var context: Context
+        private set
+
+    /** Estado del puente para "ping" (lo pone el servicio mientras está encendido). */
+    @Volatile var statusProvider: (() -> JSONObject)? = null
+
+    /** Exploración en curso (para poder detenerla con Cortar todo). */
+    @Volatile var explorer: Explorer? = null
 
     @Synchronized
     fun init(ctx: Context) {
         if (::devices.isInitialized) return
-        val dir = ctx.applicationContext.filesDir
-        EventLog.init(ctx)
+        val app = ctx.applicationContext
+        context = app
+        val dir = app.filesDir
+        EventLog.init(app)
         devices = Devices(File(dir, "aparatos.json"))
         catalog = Catalog(File(dir, "catalogo"))
+        knowledge = Knowledge(File(dir, "conocimiento.json"))
+        reports = File(dir, "informes")
         // El aparato de prueba ya no se usa en la app (solo en las pruebas internas)
         devices.get("loop:prueba")?.let { devices.forget(it.id) }
+
+        val d = Dispatcher(devices, catalog)
+        d.register(SysTransport({ statusProvider?.invoke() ?: JSONObject().put("puente", "apagado") }, d, devices, catalog))
+        d.register(RfcommTransport(app) { id, e -> d.observe(id, e) })
+        dispatcher = d
     }
+
+    /** Detiene cualquier exploración y cierra todas las conexiones. */
+    fun cutAll(): Int {
+        explorer?.stop()
+        dispatcher.closeAll()
+        return devices.downgradeAll()
+    }
+
+    fun saveReport(deviceId: String, markdown: String): File {
+        reports.mkdirs()
+        val f = File(reports, deviceId.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".md")
+        f.writeText(markdown)
+        return f
+    }
+
+    fun lastReport(deviceId: String): String? =
+        File(reports, deviceId.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".md").takeIf { it.exists() }?.readText()
 }

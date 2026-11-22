@@ -40,7 +40,7 @@ class HomeTab(private val ui: Ui, private val settings: Settings, private val op
     }
 
     private fun cutAll() {
-        val n = App.devices.downgradeAll()
+        val n = App.cutAll()
         settings.on = false
         BridgeService.stop(ui.a)
         EventLog.add("info", "CORTAR TODO desde la app ($n aparato(s) bajaron a Escuchar)")
