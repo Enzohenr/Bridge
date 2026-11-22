@@ -20,3 +20,8 @@ para armar después su hoja técnica. Cortar todo baja Interactuar → Escuchar.
 - Tres comandos juntos: respuestas a 1,4 / 2,7 / 4,1 s (cada respuesta publicada tarda ~1,3 s).
 - Pantalla apagada ~30 min: sigue vivo. Primer `ping` 7,0 s; en reposo revisó en promedio cada ~8 s
   (Android lo frena un poco). Las 250 consultas sin cambios no gastaron cupo (quedaban 4.980/5.000).
+
+### Prueba 22-11-2026 (v0.2.1, S24) — etapa 2 cerrada
+- `loop:prueba`: descubierto → Bloqueado (`BLOQUEADO` al leer) → Escuchar (info/read OK, write bloqueado)
+  → Interactuar (write "HOLA" OK, eco `484F4C41` leído). Catálogo con 4 entradas y notas, visible en la app.
+- Cortar todo: apagó el puente y bajó el aparato de Interactuar a Escuchar.
