@@ -8,7 +8,8 @@
 - Entorno de Claude: solo llega a GitHub y repositorios de paquetes (no ntfy, no Cloudflare, no Firebase).
 - Claude no puede crear repos ni tocar los secretos de Actions; Enzo hace esos pasos.
 
-## Versión actual: v0.2.0 (etapa 2)
+## Versión actual: v0.2.1 (etapa 2)
+Pantalla en tarjetas estilo NavBie (Estado · Aparatos · ▸ Registro · ▸ Configuración). El puente parte apagado al abrir la app tras actualizar o reiniciar (decisión de Enzo).
 Permisos por aparato decididos por Enzo (22-11-2026), simples y sin caducidad:
 Bloqueado / Escuchar / Interactuar. Escuchar e Interactuar alimentan un catálogo por aparato
 para armar después su hoja técnica. Cortar todo baja Interactuar → Escuchar.

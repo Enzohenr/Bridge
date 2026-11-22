@@ -7,103 +7,131 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Pantalla única: estado, interruptor, ajustes de GitHub y registro. */
+/**
+ * Pantalla única, en tarjetas (mismo estilo que NavBie):
+ *  Estado y botón principal · Aparatos · ▸ Registro · ▸ Configuración
+ */
 class MainActivity : Activity() {
     private lateinit var settings: Settings
-    private lateinit var stateView: TextView
-    private lateinit var logView: TextView
-    private lateinit var bridgeSwitch: Switch
-    private lateinit var tokenField: EditText
+    private lateinit var statusTitle: TextView
+    private lateinit var statusDetail: TextView
+    private lateinit var mainButton: Button
+    private lateinit var cutButton: Button
     private lateinit var devicesBox: LinearLayout
-    private var ignoreSwitch = false
+    private lateinit var logView: TextView
+    private lateinit var configBox: LinearLayout
+    private lateinit var tokenState: TextView
 
     private val bg = Color.parseColor("#0B1E2D")
+    private val cardColor = Color.parseColor("#13293B")
+    private val fieldColor = Color.parseColor("#1C3549")
     private val accent = Color.parseColor("#2EC4B6")
+    private val amber = Color.parseColor("#F5A524")
+    private val white = Color.WHITE
+    private val grey = Color.parseColor("#8FA3B5")
+    private val red = Color.parseColor("#E5484D")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         App.init(this)
         settings = Settings(this)
+        // El puente solo se enciende con el botón: si el servicio no está corriendo
+        // (p. ej. tras actualizar la app o reiniciar el celular), queda apagado.
+        if (settings.on && !BridgeService.running) settings.on = false
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(32), dp(16), dp(16))
+        // ---------- Estado ----------
+        statusTitle = text(24f, white, bold = true)
+        statusDetail = text(14f, grey).apply { setPadding(0, dp(2), 0, dp(4)) }
+        mainButton = primaryButton("") { toggle() }
+        cutButton = outlineButton("Cortar todo", red) { cutAll() }
+
+        // ---------- Aparatos ----------
+        devicesBox = column()
+        val devicesHelp = text(13f, grey).apply {
+            text = "Bloqueado: no se hace nada.  Escuchar: conectarse, leer y registrar.  " +
+                "Interactuar: además enviarle comandos.\nLo escuchado y probado queda en el catálogo de cada aparato."
         }
 
-        root.addView(text("Bridge ${version()}", 24f, accent, bold = true))
-        stateView = text("", 16f, Color.WHITE)
-        root.addView(stateView)
+        // ---------- Registro (plegado) ----------
+        logView = text(12f, Color.parseColor("#C8D6E5")).apply { typeface = Typeface.MONOSPACE }
+        val logBox = column(logView).apply { visibility = View.GONE }
 
-        bridgeSwitch = Switch(this).apply {
-            text = "Puente encendido"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(12), 0, dp(12))
-            setOnCheckedChangeListener { _, on -> if (!ignoreSwitch) toggle(on) }
-        }
-        root.addView(bridgeSwitch)
-        root.addView(button("Cortar todo") { cutAll() })
-
-        root.addView(section("Aparatos"))
-        root.addView(text(
-            "Bloqueado: no se hace nada · Escuchar: conectarse, leer y registrar · " +
-                "Interactuar: además enviarle comandos. Lo escuchado y probado queda en el catálogo de cada aparato.",
-            13f, Color.GRAY
-        ))
-        devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(devicesBox)
-
-        root.addView(section("Conexión con GitHub"))
-        val repoField = field("Repo (usuario/nombre)", settings.repo)
-        val loginField = field("Usuario autorizado a mandar comandos", settings.allowedLogin)
-        val issueField = field("Issue de control", settings.controlIssue.toString()).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-        }
-        tokenField = field("Token (se guarda cifrado)", "").apply {
+        // ---------- Configuración (plegada si ya hay token) ----------
+        val repoField = field(settings.repo)
+        val loginField = field(settings.allowedLogin)
+        val issueField = field(settings.controlIssue.toString()).apply { inputType = InputType.TYPE_CLASS_NUMBER }
+        val tokenField = field("").apply {
+            hint = "pega aquí un token nuevo"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        for (v in listOf(repoField, loginField, issueField, tokenField)) root.addView(v)
-        root.addView(button("Guardar") {
-            settings.repo = repoField.text.toString()
-            settings.allowedLogin = loginField.text.toString()
-            issueField.text.toString().toIntOrNull()?.let { settings.controlIssue = it }
-            if (tokenField.text.isNotBlank()) settings.token = tokenField.text.toString()
-            tokenField.setText("")
-            EventLog.add("info", "Ajustes guardados")
-            toast("Guardado")
-            refresh()
-        })
-        root.addView(button("Probar conexión") { testConnection() })
-        root.addView(button("Batería: no restringir") { askBattery() })
+        tokenState = text(13f, grey)
+        configBox = column(
+            label("Repo del buzón (usuario/nombre)"), repoField,
+            label("Usuario autorizado a mandar comandos"), loginField,
+            label("Issue de control"), issueField,
+            label("Token de GitHub (se guarda cifrado)"), tokenState, tokenField,
+            primaryButton("Guardar") {
+                settings.repo = repoField.text.toString()
+                settings.allowedLogin = loginField.text.toString()
+                issueField.text.toString().toIntOrNull()?.let { settings.controlIssue = it }
+                if (tokenField.text.isNotBlank()) settings.token = tokenField.text.toString()
+                tokenField.setText("")
+                EventLog.add("info", "Configuración guardada")
+                toast("Guardado")
+                refresh()
+            },
+            secondaryButton("Probar conexión") { testConnection() },
+            secondaryButton("Batería: no restringir") { askBattery() },
+        ).apply { visibility = if (settings.hasToken) View.GONE else View.VISIBLE }
 
-        root.addView(section("Registro"))
-        logView = text("", 12f, Color.parseColor("#C8D6E5")).apply { typeface = Typeface.MONOSPACE }
-        root.addView(logView)
+        // ---------- Armado ----------
+        val header = column(
+            text(26f, accent, bold = true).apply { text = "BRIDGE" },
+            text(13f, grey).apply { text = "Puente Claude ↔ aparatos · v${version()}" },
+        ).apply { setPadding(dp(20), dp(12), dp(20), dp(12)) }
 
-        setContentView(ScrollView(this).apply {
+        val content = column(
+            card(statusTitle, statusDetail, mainButton, cutButton),
+            card(title("Aparatos"), devicesHelp, devicesBox),
+            card(foldTitle("Registro", logBox), logBox),
+            card(foldTitle("Configuración", configBox), configBox),
+        ).apply { setPadding(dp(16), dp(4), dp(16), dp(32)) }
+
+        val root = column(header, ScrollView(this).apply { addView(content) }).apply {
             setBackgroundColor(bg)
-            addView(root)
-        })
+            // Android 15+ dibuja bajo las barras del sistema: se deja el espacio justo arriba y abajo
+            setOnApplyWindowInsetsListener { v, insets ->
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val b = insets.getInsets(WindowInsets.Type.systemBars())
+                    v.setPadding(0, b.top, 0, b.bottom)
+                } else {
+                    @Suppress("DEPRECATION")
+                    v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+                }
+                insets
+            }
+        }
+        setContentView(root)
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -116,10 +144,8 @@ class MainActivity : Activity() {
         super.onResume()
         EventLog.listener = { runOnUiThread { refresh() } }
         App.devices.listener = { runOnUiThread { refreshDevices() } }
-        // Si el interruptor quedó encendido pero el servicio no corre (p. ej. tras reiniciar), se retoma.
-        if (settings.on && !BridgeService.running) BridgeService.start(this)
-        refresh()
         refreshDevices()
+        refresh()
     }
 
     override fun onPause() {
@@ -128,22 +154,22 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    private fun toggle(on: Boolean) {
-        if (on && !settings.hasToken) {
-            toast("Primero guarda el token")
-            setSwitch(false)
-            return
-        }
-        settings.on = on
-        if (on) BridgeService.start(this) else BridgeService.stop(this)
-        refresh()
-    }
+    // ---------- Acciones ----------
 
-    private fun refresh() {
-        setSwitch(settings.on)
-        val token = if (settings.hasToken) "token guardado ✓" else "SIN token"
-        stateView.text = "Estado: ${BridgeService.state}\n${settings.repo} · $token · acepta de ${settings.allowedLogin}"
-        logView.text = EventLog.recentLines().asReversed().joinToString("\n").ifEmpty { "(vacío)" }
+    private fun toggle() {
+        if (settings.on) {
+            settings.on = false
+            BridgeService.stop(this)
+        } else {
+            if (!settings.hasToken) {
+                toast("Primero guarda el token en Configuración")
+                configBox.visibility = View.VISIBLE
+                return
+            }
+            settings.on = true
+            BridgeService.start(this)
+        }
+        refresh()
     }
 
     private fun cutAll() {
@@ -151,43 +177,74 @@ class MainActivity : Activity() {
         settings.on = false
         BridgeService.stop(this)
         EventLog.add("info", "CORTAR TODO desde la app ($n aparato(s) bajaron a Escuchar)")
-        toast("Puente apagado; $n aparato(s) bajaron a Escuchar")
+        toast("Puente apagado. $n aparato(s) bajaron a Escuchar")
         refresh()
+    }
+
+    private fun refresh() {
+        val on = settings.on
+        statusTitle.text = if (on) "● ${BridgeService.state}" else "○ Apagado"
+        statusTitle.setTextColor(if (on) accent else white)
+        statusDetail.text = if (on) "Claude puede mandar comandos; cada aparato responde según su nivel."
+        else "Claude no puede mandar nada. Enciéndelo cuando vayan a trabajar."
+        mainButton.text = if (on) "APAGAR PUENTE" else "ENCENDER PUENTE"
+        val interacting = App.devices.all().count { it.level == Level.INTERACTUAR }
+        cutButton.visibility = if (on || interacting > 0) View.VISIBLE else View.GONE
+        tokenState.text = if (settings.hasToken) "Token guardado ✓  (${settings.repo}, acepta de ${settings.allowedLogin})"
+        else "Sin token"
+        logView.text = EventLog.recentLines().asReversed().joinToString("\n").ifEmpty { "(vacío)" }
     }
 
     private fun refreshDevices() {
         devicesBox.removeAllViews()
         val list = App.devices.all()
         if (list.isEmpty()) {
-            devicesBox.addView(text("(todavía no hay aparatos: aparecen cuando una búsqueda o un comando los nombra)", 13f, Color.GRAY))
-            return
+            devicesBox.addView(text(14f, grey).apply {
+                text = "Todavía no hay aparatos. Aparecen cuando una búsqueda o un comando los nombra, y parten Bloqueados."
+                setPadding(0, dp(10), 0, 0)
+            })
+        } else {
+            for (d in list) devicesBox.addView(deviceView(d))
         }
-        for (d in list) {
-            val n = App.catalog.count(d.id)
-            val title = (if (d.name.isNotBlank()) d.name + "  " else "") + d.id
-            devicesBox.addView(text(title, 15f, Color.WHITE, bold = true).apply { setPadding(0, dp(12), 0, 0) })
-            devicesBox.addView(text("Catálogo: $n entrada(s)", 12f, Color.GRAY))
-            val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-            for (lv in Level.values()) {
-                group.addView(RadioButton(this).apply {
-                    id = View.generateViewId()
-                    text = lv.label
-                    setTextColor(Color.WHITE)
-                    isChecked = d.level == lv
-                    setOnClickListener {
-                        if (d.level != lv) {
-                            App.devices.setLevel(d.id, lv)
-                            EventLog.add("info", "Permiso: ${d.id} → ${lv.label}")
-                        }
-                    }
-                })
+        refresh()
+    }
+
+    private fun deviceView(d: Device): View {
+        val name = text(16f, white, bold = true).apply { text = d.name.ifBlank { d.address } }
+        val sub = text(12f, grey).apply { text = "${d.id} · catálogo: ${App.catalog.count(d.id)} entrada(s)" }
+        val levels = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        for (lv in Level.values()) {
+            val selected = d.level == lv
+            val color = when (lv) {
+                Level.BLOQUEADO -> grey
+                Level.ESCUCHAR -> accent
+                Level.INTERACTUAR -> amber
             }
-            devicesBox.addView(group)
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(button("Ver catálogo") { showCatalog(d) })
-            row.addView(button("Compartir") { shareCatalog(d) })
-            devicesBox.addView(row)
+            levels.addView(Button(this).apply {
+                text = lv.label
+                isAllCaps = false
+                stateListAnimator = null
+                textSize = 13f
+                setTextColor(if (selected) bg else color)
+                background = if (selected) filled(color) else stroke(color)
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                    marginEnd = if (lv != Level.INTERACTUAR) dp(6) else 0
+                }
+                setOnClickListener {
+                    if (d.level != lv) {
+                        App.devices.setLevel(d.id, lv)
+                        EventLog.add("info", "Permiso: ${d.id} → ${lv.label}")
+                    }
+                }
+            })
         }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(smallLink("Ver catálogo") { showCatalog(d) })
+        actions.addView(smallLink("Compartir") { shareCatalog(d) })
+        return column(name, sub, levels, actions).apply { setPadding(0, dp(14), 0, dp(2)) }
     }
 
     private fun showCatalog(d: Device) {
@@ -206,7 +263,7 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(8), dp(16), dp(8))
         }
         AlertDialog.Builder(this)
-            .setTitle("Catálogo: ${d.id}")
+            .setTitle("Catálogo: ${d.name.ifBlank { d.id }}")
             .setView(ScrollView(this).apply { addView(tv) })
             .setPositiveButton("Cerrar", null)
             .show()
@@ -220,12 +277,6 @@ class MainActivity : Activity() {
             putExtra(Intent.EXTRA_TEXT, d.toJson().toString() + "\n" + body.take(200_000))
         }
         startActivity(Intent.createChooser(send, "Compartir catálogo"))
-    }
-
-    private fun setSwitch(on: Boolean) {
-        ignoreSwitch = true
-        bridgeSwitch.isChecked = on
-        ignoreSwitch = false
     }
 
     private fun testConnection() {
@@ -257,34 +308,106 @@ class MainActivity : Activity() {
         }
     }
 
-    // --- piezas de interfaz ---
+    // ---------- Piezas de interfaz ----------
 
-    private fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = s
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+
+    private fun filled(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(12).toFloat() }
+
+    private fun stroke(color: Int) = GradientDrawable().apply {
+        setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(2), color)
+    }
+
+    private fun text(size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         textSize = size
         setTextColor(color)
         if (bold) setTypeface(typeface, Typeface.BOLD)
-        setPadding(0, dp(4), 0, dp(4))
     }
 
-    private fun section(s: String): View = text(s, 18f, accent, bold = true).apply { setPadding(0, dp(20), 0, dp(4)) }
+    private fun title(t: String) = text(18f, accent, bold = true).apply { text = t; setPadding(0, 0, 0, dp(6)) }
 
-    private fun field(hint: String, value: String) = EditText(this).apply {
-        this.hint = hint
+    private fun label(t: String) = text(13f, grey).apply { text = t; setPadding(0, dp(12), 0, dp(4)) }
+
+    private fun column(vararg views: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        views.forEach { addView(it) }
+    }
+
+    private fun card(vararg views: View) = column(*views).apply {
+        background = filled(cardColor).apply { cornerRadius = dp(16).toFloat() }
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) }
+    }
+
+    private fun field(value: String) = EditText(this).apply {
         setText(value)
-        setTextColor(Color.WHITE)
-        setHintTextColor(Color.GRAY)
+        setTextColor(white)
+        setHintTextColor(grey)
+        textSize = 15f
         isSingleLine = true
+        background = filled(fieldColor)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
     }
 
-    private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label
+    private fun fullWidth(top: Int) = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { topMargin = dp(top) }
+
+    private fun primaryButton(t: String, onClick: () -> Unit) = Button(this).apply {
+        text = t
+        textSize = 18f
+        setTypeface(typeface, Typeface.BOLD)
+        stateListAnimator = null
+        setTextColor(bg)
+        background = filled(accent).apply { cornerRadius = dp(24).toFloat() }
+        minHeight = dp(56)
+        layoutParams = fullWidth(10)
         setOnClickListener { onClick() }
     }
 
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    private fun secondaryButton(t: String, onClick: () -> Unit) = Button(this).apply {
+        text = t
+        isAllCaps = false
+        stateListAnimator = null
+        setTextColor(accent)
+        background = filled(fieldColor)
+        layoutParams = fullWidth(8)
+        setOnClickListener { onClick() }
+    }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun outlineButton(t: String, color: Int, onClick: () -> Unit) = Button(this).apply {
+        text = t
+        isAllCaps = false
+        stateListAnimator = null
+        setTextColor(color)
+        background = stroke(color)
+        layoutParams = fullWidth(10)
+        setOnClickListener { onClick() }
+    }
+
+    private fun smallLink(t: String, onClick: () -> Unit) = TextView(this).apply {
+        text = t
+        textSize = 14f
+        setTextColor(accent)
+        setPadding(0, dp(10), dp(24), dp(6))
+        setOnClickListener { onClick() }
+    }
+
+    /** Título que pliega / despliega una sección. */
+    private fun foldTitle(label: String, target: View) = text(18f, accent, bold = true).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(40)
+        fun paint() { text = (if (target.visibility == View.VISIBLE) "▾  " else "▸  ") + label }
+        paint()
+        setOnClickListener {
+            target.visibility = if (target.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            paint()
+        }
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     private fun version(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
 }
