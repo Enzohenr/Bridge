@@ -6,8 +6,10 @@
 - Entorno de Claude: solo llega a GitHub y repositorios de paquetes (no ntfy, no Cloudflare, no Firebase).
 - Claude no puede crear repos ni tocar los secretos de Actions; Enzo hace esos pasos.
 
-## Versión actual: v0.1.0 (etapa 1)
-Buzón + `ping` + `help`. Escrituras bloqueadas por diseño hasta la etapa 2.
+## Versión actual: v0.2.0 (etapa 2)
+Permisos por aparato decididos por Enzo (22-11-2026), simples y sin caducidad:
+Bloqueado / Escuchar / Interactuar. Escuchar e Interactuar alimentan un catálogo por aparato
+para armar después su hoja técnica. Cortar todo baja Interactuar → Escuchar.
 
 ### Prueba 21-11-2026 (v0.1.0, S24)
 - `RESP inicio` OK; `ping`, `help` y errores (`MAL_FORMADO`) OK.

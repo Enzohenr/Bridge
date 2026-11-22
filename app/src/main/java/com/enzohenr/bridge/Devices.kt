@@ -1,0 +1,150 @@
+package com.enzohenr.bridge
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Nivel de permiso de un aparato. Solo se cambia tocando el celular. */
+enum class Level(val label: String) {
+    BLOQUEADO("Bloqueado"),   // no se hace nada con el aparato
+    ESCUCHAR("Escuchar"),     // conectarse, leer, registrar lo que manda
+    INTERACTUAR("Interactuar"); // además, enviarle comandos
+
+    companion object {
+        fun parse(s: String?) = values().firstOrNull { it.name == s } ?: BLOQUEADO
+    }
+}
+
+class Device(
+    /** Identificador: "<transporte>:<dirección>", p. ej. "rfcomm:AA:BB:CC:DD:EE:FF". */
+    val id: String,
+    var name: String,
+    var level: Level,
+    val firstSeen: Long,
+    var lastSeen: Long,
+) {
+    val transport: String get() = id.substringBefore(":")
+    val address: String get() = id.substringAfter(":")
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id).put("nombre", name).put("nivel", level.name)
+        .put("visto_primero", firstSeen).put("visto_ultimo", lastSeen)
+
+    companion object {
+        fun id(transport: String, address: String) = "$transport:$address"
+
+        fun fromJson(o: JSONObject) = Device(
+            o.getString("id"), o.optString("nombre", ""), Level.parse(o.optString("nivel")),
+            o.optLong("visto_primero"), o.optLong("visto_ultimo")
+        )
+    }
+}
+
+/**
+ * Lista de aparatos conocidos con su nivel. Se guarda en el celular.
+ * [file] null = solo en memoria (pruebas).
+ */
+class Devices(private val file: File?) {
+    private val map = LinkedHashMap<String, Device>()
+    @Volatile var listener: (() -> Unit)? = null
+
+    init {
+        try {
+            file?.takeIf { it.exists() }?.let { f ->
+                val arr = JSONArray(f.readText())
+                for (i in 0 until arr.length()) Device.fromJson(arr.getJSONObject(i)).let { map[it.id] = it }
+            }
+        } catch (_: Exception) { }
+    }
+
+    fun all(): List<Device> = synchronized(this) { map.values.toList() }
+
+    fun get(id: String): Device? = synchronized(this) { map[id] }
+
+    fun level(id: String): Level = get(id)?.level ?: Level.BLOQUEADO
+
+    /** Anota un aparato visto (por una búsqueda o por un comando). Si es nuevo, queda BLOQUEADO. */
+    fun seen(id: String, name: String? = null): Device {
+        val now = System.currentTimeMillis()
+        val d = synchronized(this) {
+            val d = map.getOrPut(id) { Device(id, name.orEmpty(), Level.BLOQUEADO, now, now) }
+            d.lastSeen = now
+            if (!name.isNullOrBlank()) d.name = name
+            d
+        }
+        save()
+        return d
+    }
+
+    /** SOLO desde la pantalla del celular. */
+    fun setLevel(id: String, level: Level) {
+        synchronized(this) { map[id]?.level = level }
+        save()
+    }
+
+    /** Cortar todo: lo que estaba en Interactuar baja a Escuchar. Devuelve cuántos cambió. */
+    fun downgradeAll(): Int {
+        var n = 0
+        synchronized(this) {
+            for (d in map.values) if (d.level == Level.INTERACTUAR) { d.level = Level.ESCUCHAR; n++ }
+        }
+        save()
+        return n
+    }
+
+    fun forget(id: String) {
+        synchronized(this) { map.remove(id) }
+        save()
+    }
+
+    private fun save() {
+        try {
+            file?.let { f ->
+                val arr = JSONArray()
+                for (d in all()) arr.put(d.toJson())
+                f.parentFile?.mkdirs()
+                f.writeText(arr.toString(1))
+            }
+        } catch (_: Exception) { }
+        listener?.invoke()
+    }
+}
+
+/**
+ * Catálogo: la ficha de cada aparato. Cada vez que se escucha o se interactúa con él
+ * se agrega una línea: qué se hizo, con qué argumentos, qué pasó y para qué (nota).
+ * Con eso se arma después la hoja técnica del aparato.
+ */
+class Catalog(private val dir: File?) {
+    private val mem = HashMap<String, MutableList<JSONObject>>() // solo si dir == null
+
+    fun add(deviceId: String, entry: JSONObject) {
+        entry.put("ts", System.currentTimeMillis())
+        synchronized(this) {
+            if (dir == null) {
+                mem.getOrPut(deviceId) { ArrayList() }.add(entry)
+                return
+            }
+            try {
+                dir.mkdirs()
+                File(dir, fileName(deviceId)).appendText(entry.toString() + "\n")
+            } catch (_: Exception) { }
+        }
+    }
+
+    /** Las últimas [max] entradas de un aparato (las más nuevas al final). */
+    fun entries(deviceId: String, max: Int = 200): List<JSONObject> = synchronized(this) {
+        if (dir == null) return mem[deviceId]?.takeLast(max) ?: emptyList()
+        val f = File(dir, fileName(deviceId))
+        if (!f.exists()) return emptyList()
+        f.readLines().takeLast(max).mapNotNull { try { JSONObject(it) } catch (_: Exception) { null } }
+    }
+
+    fun count(deviceId: String): Int = synchronized(this) {
+        if (dir == null) return mem[deviceId]?.size ?: 0
+        val f = File(dir, fileName(deviceId))
+        if (!f.exists()) 0 else f.readLines().size
+    }
+
+    private fun fileName(id: String) = id.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".jsonl"
+}

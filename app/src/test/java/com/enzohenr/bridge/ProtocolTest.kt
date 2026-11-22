@@ -59,11 +59,59 @@ class ProtocolTest {
         assertTrue(s.contains("truncado"))
     }
 
+    private fun setup(): Triple<Dispatcher, Devices, Catalog> {
+        val dev = Devices(null)
+        val cat = Catalog(null)
+        val d = Dispatcher(dev, cat)
+        d.register(SysTransport({ JSONObject() }, d, dev, cat))
+        d.register(LoopTransport())
+        return Triple(d, dev, cat)
+    }
+
+    private fun cmd(s: String) = Protocol.parse(s, 1, 1)
+
     @Test fun despachador() {
-        val d = Dispatcher()
-        d.register(SysTransport({ JSONObject() }, d))
-        assertEquals(Reply.OK, d.execute(Protocol.parse("ping", 1, 1)).code)
-        assertEquals(Reply.MAL_FORMADO, d.execute(Protocol.parse("""{"t":"ble","op":"scan"}""", 1, 1)).code)
-        assertEquals(Reply.MAL_FORMADO, d.execute(Protocol.parse("bailar", 1, 1)).code)
+        val (d, _, _) = setup()
+        assertEquals(Reply.OK, d.execute(cmd("ping")).code)
+        assertEquals(Reply.MAL_FORMADO, d.execute(cmd("""{"t":"ble","op":"scan"}""")).code)
+        assertEquals(Reply.MAL_FORMADO, d.execute(cmd("bailar")).code)
+        assertEquals(Reply.MAL_FORMADO, d.execute(cmd("""{"t":"loop","op":"read"}""")).code) // sin dev
+    }
+
+    @Test fun busquedaAnotaComoBloqueado() {
+        val (d, dev, _) = setup()
+        assertEquals(Reply.OK, d.execute(cmd("""{"t":"loop","op":"discover"}""")).code)
+        assertEquals(Level.BLOQUEADO, dev.level("loop:prueba"))
+        assertEquals("Aparato de prueba", dev.get("loop:prueba")!!.name)
+    }
+
+    @Test fun niveles() {
+        val (d, dev, cat) = setup()
+        val read = """{"t":"loop","op":"read","dev":"prueba"}"""
+        val write = """{"t":"loop","op":"write","dev":"prueba","args":{"hex":"0A0B"},"nota":"probar eco"}"""
+        // nuevo → bloqueado
+        assertEquals(Reply.BLOQUEADO, d.execute(cmd(read)).code)
+        assertEquals(Reply.BLOQUEADO, d.execute(cmd(write)).code)
+        assertEquals(0, cat.count("loop:prueba"))
+        // escuchar: lee, no escribe
+        dev.setLevel("loop:prueba", Level.ESCUCHAR)
+        assertEquals(Reply.OK, d.execute(cmd(read)).code)
+        assertEquals(Reply.BLOQUEADO, d.execute(cmd(write)).code)
+        assertEquals(1, cat.count("loop:prueba"))
+        // interactuar: escribe y el eco vuelve
+        dev.setLevel("loop:prueba", Level.INTERACTUAR)
+        assertEquals(Reply.OK, d.execute(cmd(write)).code)
+        val r = d.execute(cmd(read))
+        assertTrue(r.data.toString().contains("ECO 0A0B"))
+        val entries = cat.entries("loop:prueba")
+        assertEquals(3, entries.size)
+        assertEquals("interactuar", entries[1].getString("tipo"))
+        assertEquals("probar eco", entries[1].getString("nota"))
+        // el catálogo se puede pedir por el buzón
+        assertEquals(Reply.OK, d.execute(cmd("""{"op":"catalog","args":{"id":"loop:prueba"}}""")).code)
+        // cortar todo
+        assertEquals(1, dev.downgradeAll())
+        assertEquals(Level.ESCUCHAR, dev.level("loop:prueba"))
+        assertEquals(Reply.BLOQUEADO, d.execute(cmd(write)).code)
     }
 }

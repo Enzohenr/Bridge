@@ -5,7 +5,7 @@ Cada etapa termina con un APK que Enzo instala y prueba en el S24.
 | Etapa | Qué incluye | Prueba |
 |---|---|---|
 | 1 (v0.1) | App mínima, servicio, token cifrado, buzón con ETag (1 s activo / 5 s reposo), filtro de autor, repo privado obligatorio, `ping`, `help`, registro | `ping` ida y vuelta |
-| 2 | Pantalla de aparatos y permisos (bloqueado / solo mirar / puede recibir, con caducidad y "preguntar cada vez"), Cortar todo, transporte `loop` de prueba | Un envío bloqueado y otro aprobado |
+| 2 (v0.2) | Aparatos con tres niveles (Bloqueado / Escuchar / Interactuar), catálogo por aparato, Cortar todo, aparato de prueba `loop` | Bloqueado → Escuchar → Interactuar con el aparato de prueba |
 | 3 | Bluetooth clásico (`rfcomm`): discover, open/read/write/close, reconexión. Programas de pasos (`seq`) | Pantalla conocida en la KTM + `restore` |
 | 4 | BLE 1: escaneo, servicios, lectura | Aparato BLE de la casa |
 | 5 | BLE 2: escritura y suscripción a avisos | Mismo aparato |

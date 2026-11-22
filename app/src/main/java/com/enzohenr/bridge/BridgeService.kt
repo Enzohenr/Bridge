@@ -19,22 +19,25 @@ import org.json.JSONObject
 class BridgeService : Service() {
     private var mailbox: Mailbox? = null
     private var gh: GitHub? = null
-    private val dispatcher = Dispatcher()
+    private lateinit var dispatcher: Dispatcher
     private lateinit var settings: Settings
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        EventLog.init(this)
+        App.init(this)
         settings = Settings(this)
-        dispatcher.register(SysTransport({ status() }, dispatcher))
+        dispatcher = Dispatcher(App.devices, App.catalog)
+        dispatcher.register(SysTransport({ status() }, dispatcher, App.devices, App.catalog))
+        dispatcher.register(LoopTransport())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CUT) {
             settings.on = false
-            EventLog.add("info", "CORTAR TODO desde la notificación")
+            val n = App.devices.downgradeAll()
+            EventLog.add("info", "CORTAR TODO desde la notificación ($n aparato(s) bajaron a Escuchar)")
             stopSelf()
             return START_NOT_STICKY
         }

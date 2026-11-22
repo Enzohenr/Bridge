@@ -2,6 +2,7 @@ package com.enzohenr.bridge
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -16,10 +17,15 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Pantalla única: estado, interruptor, ajustes de GitHub y registro. */
 class MainActivity : Activity() {
@@ -28,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var logView: TextView
     private lateinit var bridgeSwitch: Switch
     private lateinit var tokenField: EditText
+    private lateinit var devicesBox: LinearLayout
     private var ignoreSwitch = false
 
     private val bg = Color.parseColor("#0B1E2D")
@@ -35,7 +42,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        EventLog.init(this)
+        App.init(this)
         settings = Settings(this)
 
         val root = LinearLayout(this).apply {
@@ -55,6 +62,16 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> if (!ignoreSwitch) toggle(on) }
         }
         root.addView(bridgeSwitch)
+        root.addView(button("Cortar todo") { cutAll() })
+
+        root.addView(section("Aparatos"))
+        root.addView(text(
+            "Bloqueado: no se hace nada · Escuchar: conectarse, leer y registrar · " +
+                "Interactuar: además enviarle comandos. Lo escuchado y probado queda en el catálogo de cada aparato.",
+            13f, Color.GRAY
+        ))
+        devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(devicesBox)
 
         root.addView(section("Conexión con GitHub"))
         val repoField = field("Repo (usuario/nombre)", settings.repo)
@@ -98,13 +115,16 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         EventLog.listener = { runOnUiThread { refresh() } }
+        App.devices.listener = { runOnUiThread { refreshDevices() } }
         // Si el interruptor quedó encendido pero el servicio no corre (p. ej. tras reiniciar), se retoma.
         if (settings.on && !BridgeService.running) BridgeService.start(this)
         refresh()
+        refreshDevices()
     }
 
     override fun onPause() {
         EventLog.listener = null
+        App.devices.listener = null
         super.onPause()
     }
 
@@ -124,6 +144,82 @@ class MainActivity : Activity() {
         val token = if (settings.hasToken) "token guardado ✓" else "SIN token"
         stateView.text = "Estado: ${BridgeService.state}\n${settings.repo} · $token · acepta de ${settings.allowedLogin}"
         logView.text = EventLog.recentLines().asReversed().joinToString("\n").ifEmpty { "(vacío)" }
+    }
+
+    private fun cutAll() {
+        val n = App.devices.downgradeAll()
+        settings.on = false
+        BridgeService.stop(this)
+        EventLog.add("info", "CORTAR TODO desde la app ($n aparato(s) bajaron a Escuchar)")
+        toast("Puente apagado; $n aparato(s) bajaron a Escuchar")
+        refresh()
+    }
+
+    private fun refreshDevices() {
+        devicesBox.removeAllViews()
+        val list = App.devices.all()
+        if (list.isEmpty()) {
+            devicesBox.addView(text("(todavía no hay aparatos: aparecen cuando una búsqueda o un comando los nombra)", 13f, Color.GRAY))
+            return
+        }
+        for (d in list) {
+            val n = App.catalog.count(d.id)
+            val title = (if (d.name.isNotBlank()) d.name + "  " else "") + d.id
+            devicesBox.addView(text(title, 15f, Color.WHITE, bold = true).apply { setPadding(0, dp(12), 0, 0) })
+            devicesBox.addView(text("Catálogo: $n entrada(s)", 12f, Color.GRAY))
+            val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+            for (lv in Level.values()) {
+                group.addView(RadioButton(this).apply {
+                    id = View.generateViewId()
+                    text = lv.label
+                    setTextColor(Color.WHITE)
+                    isChecked = d.level == lv
+                    setOnClickListener {
+                        if (d.level != lv) {
+                            App.devices.setLevel(d.id, lv)
+                            EventLog.add("info", "Permiso: ${d.id} → ${lv.label}")
+                        }
+                    }
+                })
+            }
+            devicesBox.addView(group)
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(button("Ver catálogo") { showCatalog(d) })
+            row.addView(button("Compartir") { shareCatalog(d) })
+            devicesBox.addView(row)
+        }
+    }
+
+    private fun showCatalog(d: Device) {
+        val fmt = SimpleDateFormat("dd-MM HH:mm:ss", Locale.US)
+        val lines = App.catalog.entries(d.id, 100).asReversed().joinToString("\n\n") { e ->
+            fmt.format(Date(e.optLong("ts"))) + "  " + e.optString("tipo") + " · " + e.optString("op") +
+                " → " + e.optString("code") +
+                (if (e.has("nota")) "\n  nota: " + e.optString("nota") else "") +
+                (if ((e.optJSONObject("args")?.length() ?: 0) > 0) "\n  args: " + e.optString("args") else "") +
+                (if (e.has("data")) "\n  " + e.optString("data").take(300) else "")
+        }.ifEmpty { "(vacío)" }
+        val tv = TextView(this).apply {
+            text = lines
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Catálogo: ${d.id}")
+            .setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("Cerrar", null)
+            .show()
+    }
+
+    private fun shareCatalog(d: Device) {
+        val body = App.catalog.entries(d.id, 500).joinToString("\n") { it.toString() }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Catálogo Bridge: ${d.id}")
+            putExtra(Intent.EXTRA_TEXT, d.toJson().toString() + "\n" + body.take(200_000))
+        }
+        startActivity(Intent.createChooser(send, "Compartir catálogo"))
     }
 
     private fun setSwitch(on: Boolean) {

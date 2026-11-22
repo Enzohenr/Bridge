@@ -12,6 +12,7 @@ CMD {"v":1,"t":"<transporte>","op":"<operación>","dev":"<aparato>","args":{...}
 - `op`: operación. Comunes: `discover`, `info`, `open`, `read`, `write`, `subscribe`, `close`, `seq`.
 - `dev`: dirección del aparato (MAC, `ip:puerto`…), si aplica.
 - `args`: argumentos. Los bytes van siempre en hexadecimal (`"hex":"0A0B"`).
+- `nota`: para qué mando el comando (opcional). Queda en el catálogo del aparato.
 - Atajo: `CMD ping` = `CMD {"t":"sys","op":"ping"}`.
 
 ## Respuesta
@@ -30,8 +31,29 @@ Cada investigación usa su propio issue. La app lee los comentarios de **todo el
 una sola consulta y responde en el mismo issue del comando. El issue `#1` es el de control:
 ahí la app avisa `RESP inicio` al encenderse.
 
-## Operaciones disponibles (v0.1)
-| t | op | Qué hace |
-|---|---|---|
-| sys | ping | Estado: versión, ritmo de consulta, consultas restantes en GitHub |
-| sys | help | Transportes y operaciones disponibles |
+## Niveles por aparato (se cambian solo en el celular)
+| Nivel | Qué permite |
+|---|---|
+| Bloqueado | Nada. Todo aparato nuevo parte así. |
+| Escuchar | Conectarse, leer, recibir lo que manda, pedir info. |
+| Interactuar | Además, enviarle comandos. |
+
+Cada operación es *general* (no apunta a un aparato: buscar, ayuda), *de escuchar* o *de interactuar*.
+Un comando a un aparato sin el nivel necesario responde `BLOQUEADO` y el aparato aparece en la app.
+Lo que se hace en Escuchar e Interactuar queda en el **catálogo** del aparato
+(`files/catalogo/<id>.jsonl`): operación, argumentos, resultado, tiempo y nota.
+**Cortar todo** apaga el puente y baja todo lo que estaba en Interactuar a Escuchar.
+
+Identificador de aparato: `<transporte>:<dev>`, p. ej. `loop:prueba`, `rfcomm:AA:BB:CC:DD:EE:FF`.
+
+## Operaciones disponibles (v0.2)
+| t | op | Grupo | Qué hace |
+|---|---|---|---|
+| sys | ping | general | Estado del puente |
+| sys | help | general | Transportes y operaciones por grupo |
+| sys | devices | general | Aparatos conocidos con su nivel y tamaño de catálogo |
+| sys | catalog | general | `args: {"id":"loop:prueba","max":50}`: últimas entradas del catálogo (no si está Bloqueado) |
+| loop | discover | general | Encuentra el aparato de prueba `prueba` |
+| loop | info | escuchar | Describe el aparato de prueba |
+| loop | read | escuchar | Entrega lo recibido |
+| loop | write | interactuar | `args: {"hex":"0A0B"}`: lo guarda como eco |

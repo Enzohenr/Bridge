@@ -19,10 +19,21 @@ data class Command(
     /** Aparato al que apunta (dirección MAC, IP:puerto…), si corresponde. */
     val dev: String?,
     val args: JSONObject,
-)
+    /** Para qué mando este comando (queda en el catálogo del aparato). */
+    val nota: String? = null,
+) {
+    /** Identificador del aparato al que apunta, o null si no apunta a uno. */
+    val deviceId: String? get() = dev?.let { Device.id(t, it) }
+}
 
 /** Respuesta común a todos los transportes. */
-data class Reply(val code: String, val data: Any? = null, val msg: String? = null) {
+data class Reply(
+    val code: String,
+    val data: Any? = null,
+    val msg: String? = null,
+    /** Aparatos encontrados por una búsqueda: dirección → nombre. Se anotan como BLOQUEADO. */
+    val found: Map<String, String> = emptyMap(),
+) {
     val ok: Boolean get() = code == OK
 
     companion object {
@@ -66,7 +77,8 @@ object Protocol {
         val t = o.optString("t", "sys").trim().lowercase().ifEmpty { "sys" }
         val dev = if (o.has("dev") && !o.isNull("dev")) o.getString("dev").trim() else null
         val args = o.optJSONObject("args") ?: JSONObject()
-        return Command(commentId, issue, t, op, dev, args)
+        val nota = o.optString("nota", "").trim().ifEmpty { null }
+        return Command(commentId, issue, t, op, dev, args, nota)
     }
 
     /** Arma el comentario de respuesta: "RESP <id>" + bloque JSON. */
