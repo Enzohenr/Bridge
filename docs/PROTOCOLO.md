@@ -46,7 +46,7 @@ Lo que se hace en Escuchar e Interactuar queda en el **catálogo** del aparato
 
 Identificador de aparato: `<transporte>:<dev>`, p. ej. `loop:prueba`, `rfcomm:AA:BB:CC:DD:EE:FF`.
 
-## Operaciones disponibles (v0.2)
+## Operaciones disponibles (v0.3)
 | t | op | Grupo | Qué hace |
 |---|---|---|---|
 | sys | ping | general | Estado del puente |
@@ -57,3 +57,14 @@ Identificador de aparato: `<transporte>:<dev>`, p. ej. `loop:prueba`, `rfcomm:AA
 | loop | info | escuchar | Describe el aparato de prueba |
 | loop | read | escuchar | Entrega lo recibido |
 | loop | write | interactuar | `args: {"hex":"0A0B"}`: lo guarda como eco |
+| rfcomm | bonded | general | Aparatos emparejados con el celular (nombre, tipo, servicios). Los anota como Bloqueado |
+| rfcomm | info | escuchar | `dev`=MAC. Servicios (SDP actualizado), batería, tipo, si está conectado |
+| rfcomm | open | escuchar | `args: {"uuid":"1101"}` (por defecto SPP) o `{"channel":3}`; `"secure":false` opcional |
+| rfcomm | read | escuchar | `args: {"ms":1000}`: espera y entrega lo recibido (hex \| ascii, con tiempo) |
+| rfcomm | close | escuchar | Cierra el canal |
+| rfcomm | write | interactuar | `args: {"hex":"0A0B","wait":500}`: envía y entrega lo recibido después |
+| rfcomm | seq | interactuar | `args: {"steps":[{"write":"01"},{"wait":200},{"read":1000}]}` máx 100 pasos / 30 s |
+
+Eventos espontáneos de Bluetooth (conectado, desconectado, emparejamiento) se anotan solos en el
+catálogo de los aparatos que estén en Escuchar o Interactuar.
+

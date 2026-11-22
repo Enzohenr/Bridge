@@ -23,7 +23,12 @@ data class Command(
     val nota: String? = null,
 ) {
     /** Identificador del aparato al que apunta, o null si no apunta a uno. */
-    val deviceId: String? get() = dev?.let { Device.id(t, it) }
+    val deviceId: String? get() = dev?.let { Device.id(t, if (t in MAC_TRANSPORTS) it.uppercase() else it) }
+
+    companion object {
+        /** Transportes cuyo "dev" es una dirección MAC (se normaliza a mayúsculas). */
+        val MAC_TRANSPORTS = setOf("rfcomm", "ble")
+    }
 }
 
 /** Respuesta común a todos los transportes. */

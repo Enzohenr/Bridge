@@ -90,6 +90,17 @@ class Dispatcher(private val devices: Devices, private val catalog: Catalog) {
     fun closeAll() {
         for (t in transports.values) try { t.closeAll() } catch (_: Exception) { }
     }
+
+    /**
+     * Algo que hizo un aparato por su cuenta (se conectó, se desconectó…).
+     * Solo se anota en su catálogo si está en Escuchar o Interactuar; si está Bloqueado no se registra.
+     */
+    fun observe(deviceId: String, entry: JSONObject) {
+        val level = devices.get(deviceId)?.level ?: return
+        if (level < Level.ESCUCHAR) return
+        catalog.add(deviceId, entry)
+        EventLog.add("info", "$deviceId: ${entry.optString("data")}")
+    }
 }
 
 /** Transporte "sys": operaciones del propio puente. Todas generales. */

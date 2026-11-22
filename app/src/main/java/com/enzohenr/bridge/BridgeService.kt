@@ -20,6 +20,7 @@ class BridgeService : Service() {
     private var mailbox: Mailbox? = null
     private var gh: GitHub? = null
     private lateinit var dispatcher: Dispatcher
+    private var rfcomm: RfcommTransport? = null
     private lateinit var settings: Settings
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -31,6 +32,7 @@ class BridgeService : Service() {
         dispatcher = Dispatcher(App.devices, App.catalog)
         dispatcher.register(SysTransport({ status() }, dispatcher, App.devices, App.catalog))
         dispatcher.register(LoopTransport())
+        rfcomm = RfcommTransport(this) { id, e -> dispatcher.observe(id, e) }.also { dispatcher.register(it) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -72,6 +74,7 @@ class BridgeService : Service() {
         mailbox?.stop()
         mailbox = null
         dispatcher.closeAll()
+        rfcomm?.shutdown()
         running = false
         state = "Apagado"
         EventLog.add("info", "Puente apagado")
