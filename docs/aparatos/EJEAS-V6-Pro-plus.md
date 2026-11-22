@@ -35,8 +35,12 @@ BB 0C 08 | 80 25 90 3D 00 FC A3 BA | 00 BB
 - Volumen +: no manda nada por SPP (va por AVRCP).
 - Botón **B** (ranura de intercom B): `01` pasa a `00` al apretar y vuelve a `01` solo 18,6 s después
   (busca al otro casco, no lo encuentra y desiste). Tiene avisos de voz.
+- Ranuras C–E y botón A (ícono de moto): varias pulsaciones dieron solo la trama `01` alternando 00/01,
+  a veces en pares 01→00 separados ~3 s (deja una búsqueda y empieza otra). **La trama 01 no dice qué letra**:
+  solo "intercom ocupado/buscando" (00) o "en reposo" (01). La letra quizá esté en la trama 03 (no se reenvía).
+- Disposición física (foto 22-11-2026): B arriba izq., C abajo izq., E arriba der., D abajo der.,
+  Teléfono (verde) y MOTOR/A (ícono de moto) al centro, Vol − arriba y Vol + abajo, botón chico redondo arriba.
 - El canal se cortó una vez durante la ráfaga de botones (causa no identificada).
 
 ## Próximos pasos
-- Probar A, C, D, E: ¿cambia otro byte de la trama 01 o de la 03?
 - Capturar con el registro HCI de Android lo que la app SafeRiding envía (preguntas/órdenes del protocolo).
