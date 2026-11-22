@@ -38,3 +38,5 @@ para armar después su hoja técnica. Cortar todo baja Interactuar → Escuchar.
 - `bonded`: 11 aparatos emparejados, todos anotados como Bloqueado.
 - JBL Go 3: clase 0x414 (audio, parlante). Servicios SDP: solo A2DP (receptor) y AVRCP. Batería: no informada.
 - Sin canal de datos: SPP (1101) rechazado y canales RFCOMM 1–5 rechazados (el método interno funciona).
+- Eventos: apagar/prender el JBL dejó solas en su catálogo "desconectado" y "conectado" (13 s después).
+- Falta probar con datos reales: open/read/write/seq sobre un aparato con SPP (candidato: EJEAS V6 Pro+).
