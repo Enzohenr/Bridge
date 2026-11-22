@@ -46,7 +46,7 @@ class Dispatcher(private val devices: Devices, private val catalog: Catalog) {
 
         if (cmd.op in t.generalOps) {
             val r = run(t, cmd)
-            for ((addr, name) in r.found) devices.seen(Device.id(t.name, addr), name)
+            for (f in r.found) devices.seen(Device.id(t.name, f.address), f.name, f.kind)
             return r
         }
 
@@ -169,7 +169,7 @@ class LoopTransport : Transport {
     override fun handle(cmd: Command): Reply = when (cmd.op) {
         "discover" -> Reply(
             Reply.OK, JSONArray().put(JSONObject().put("dev", "prueba").put("nombre", "Aparato de prueba")),
-            found = mapOf("prueba" to "Aparato de prueba")
+            found = listOf(Found("prueba", "Aparato de prueba", "prueba"))
         )
         "info" -> Reply(Reply.OK, JSONObject().put("nombre", "Aparato de prueba").put("hace", "devuelve lo que recibe"))
         "read" -> synchronized(buffer) {

@@ -1,0 +1,167 @@
+package com.enzohenr.bridge.ui
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+
+/** Una pestaña de la pantalla principal. */
+interface Tab {
+    val title: String
+    val view: View
+    /** Vuelve a dibujar con los datos actuales. */
+    fun refresh()
+    fun onShow() {}
+    fun onHide() {}
+    fun close() {}
+}
+
+/** Piezas de interfaz comunes (mismo estilo que NavBie: tarjetas oscuras, acento verde agua). */
+class Ui(val a: Activity) {
+    val bg = Color.parseColor("#0B1E2D")
+    val card = Color.parseColor("#13293B")
+    val fieldColor = Color.parseColor("#1C3549")
+    val accent = Color.parseColor("#2EC4B6")
+    val amber = Color.parseColor("#F5A524")
+    val white = Color.WHITE
+    val grey = Color.parseColor("#8FA3B5")
+    val red = Color.parseColor("#E5484D")
+    val green = Color.parseColor("#46A758")
+
+    fun dp(n: Int) = (n * a.resources.displayMetrics.density).toInt()
+
+    fun filled(color: Int, radius: Int = 12) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+
+    fun stroke(color: Int, radius: Int = 12) = GradientDrawable().apply {
+        setColor(Color.TRANSPARENT); cornerRadius = dp(radius).toFloat(); setStroke(dp(2), color)
+    }
+
+    fun text(size: Float, color: Int = white, bold: Boolean = false, s: String = "") = TextView(a).apply {
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        text = s
+    }
+
+    fun title(s: String) = text(18f, accent, bold = true, s = s).apply { setPadding(0, 0, 0, dp(6)) }
+
+    fun label(s: String) = text(13f, grey, s = s).apply { setPadding(0, dp(12), 0, dp(4)) }
+
+    fun hint(s: String) = text(13f, grey, s = s)
+
+    fun mono(size: Float = 12f) = text(size, Color.parseColor("#C8D6E5")).apply { typeface = Typeface.MONOSPACE }
+
+    fun column(vararg views: View) = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        views.forEach { addView(it) }
+    }
+
+    fun row(vararg views: View) = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        views.forEach { addView(it) }
+    }
+
+    fun card(vararg views: View) = column(*views).apply {
+        background = filled(card, 16)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) }
+    }
+
+    fun field(value: String, hint: String = "", password: Boolean = false, number: Boolean = false) = EditText(a).apply {
+        setText(value)
+        this.hint = hint
+        setTextColor(white)
+        setHintTextColor(grey)
+        textSize = 15f
+        isSingleLine = true
+        background = filled(fieldColor)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        if (password) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        if (number) inputType = InputType.TYPE_CLASS_NUMBER
+    }
+
+    fun full(top: Int = 8) = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { topMargin = dp(top) }
+
+    fun weight(top: Int = 8, end: Int = 0) = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        .apply { topMargin = dp(top); marginEnd = dp(end) }
+
+    fun primary(s: String, onClick: () -> Unit) = Button(a).apply {
+        text = s
+        textSize = 17f
+        setTypeface(typeface, Typeface.BOLD)
+        stateListAnimator = null
+        setTextColor(bg)
+        background = filled(accent, 24)
+        minHeight = dp(54)
+        layoutParams = full(10)
+        setOnClickListener { onClick() }
+    }
+
+    fun secondary(s: String, color: Int = accent, onClick: () -> Unit) = Button(a).apply {
+        text = s
+        isAllCaps = false
+        stateListAnimator = null
+        setTextColor(color)
+        background = filled(fieldColor)
+        layoutParams = full(8)
+        setOnClickListener { onClick() }
+    }
+
+    fun outline(s: String, color: Int, onClick: () -> Unit) = Button(a).apply {
+        text = s
+        isAllCaps = false
+        stateListAnimator = null
+        setTextColor(color)
+        background = stroke(color)
+        layoutParams = full(10)
+        setOnClickListener { onClick() }
+    }
+
+    /** Botón tipo "chip": relleno si está elegido. */
+    fun chip(s: String, color: Int, selected: Boolean, onClick: () -> Unit) = Button(a).apply {
+        text = s
+        isAllCaps = false
+        stateListAnimator = null
+        textSize = 13f
+        setTextColor(if (selected) bg else color)
+        background = if (selected) filled(color) else stroke(color)
+        minHeight = dp(40)
+        minimumHeight = dp(40)
+        setOnClickListener { onClick() }
+    }
+
+    fun link(s: String, onClick: () -> Unit) = TextView(a).apply {
+        text = s
+        textSize = 14f
+        setTextColor(accent)
+        setPadding(0, dp(10), dp(24), dp(6))
+        setOnClickListener { onClick() }
+    }
+
+    /** Título que pliega / despliega [target]. */
+    fun fold(label: String, target: View, color: Int = accent) = text(16f, color, bold = true).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(40)
+        fun paint() { text = (if (target.visibility == View.VISIBLE) "▾  " else "▸  ") + label }
+        paint()
+        setOnClickListener {
+            target.visibility = if (target.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            paint()
+        }
+    }
+
+    fun toast(s: String) = Toast.makeText(a, s, Toast.LENGTH_LONG).show()
+}

@@ -31,13 +31,16 @@ data class Command(
     }
 }
 
+/** Un aparato encontrado por una búsqueda: dirección (dentro del transporte), nombre y tipo. */
+data class Found(val address: String, val name: String = "", val kind: String = "")
+
 /** Respuesta común a todos los transportes. */
 data class Reply(
     val code: String,
     val data: Any? = null,
     val msg: String? = null,
-    /** Aparatos encontrados por una búsqueda: dirección → nombre. Se anotan como BLOQUEADO. */
-    val found: Map<String, String> = emptyMap(),
+    /** Aparatos encontrados por una búsqueda. Se anotan como BLOQUEADO. */
+    val found: List<Found> = emptyList(),
 ) {
     val ok: Boolean get() = code == OK
 

@@ -22,12 +22,19 @@ class Device(
     var level: Level,
     val firstSeen: Long,
     var lastSeen: Long,
+    /** Tipo de aparato (parlante, audífonos, teléfono…), deducido de lo que anuncia. */
+    var kind: String = "",
+    /** Fabricante, modelo y firmware: claves para compartir lo aprendido entre aparatos parecidos. */
+    var vendor: String = "",
+    var model: String = "",
+    var firmware: String = "",
 ) {
     val transport: String get() = id.substringBefore(":")
     val address: String get() = id.substringAfter(":")
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("nombre", name).put("nivel", level.name)
+        .put("tipo", kind).put("fabricante", vendor).put("modelo", model).put("firmware", firmware)
         .put("visto_primero", firstSeen).put("visto_ultimo", lastSeen)
 
     companion object {
@@ -35,9 +42,16 @@ class Device(
 
         fun fromJson(o: JSONObject) = Device(
             o.getString("id"), o.optString("nombre", ""), Level.parse(o.optString("nivel")),
-            o.optLong("visto_primero"), o.optLong("visto_ultimo")
+            o.optLong("visto_primero"), o.optLong("visto_ultimo"),
+            o.optString("tipo", ""), o.optString("fabricante", ""), o.optString("modelo", ""), o.optString("firmware", "")
         )
     }
+}
+
+/** Primera palabra del nombre como fabricante probable ("JBL Go 3" → "JBL"); se puede corregir a mano. */
+fun guessVendor(name: String): String {
+    val w = name.trim().split(Regex("[\\s_\\-]+")).firstOrNull().orEmpty()
+    return if (w.length >= 2 && w.any { it.isLetter() } && w.lowercase() !in setOf("my", "the", "bluetooth", "bt")) w else ""
 }
 
 /**
@@ -64,16 +78,34 @@ class Devices(private val file: File?) {
     fun level(id: String): Level = get(id)?.level ?: Level.BLOQUEADO
 
     /** Anota un aparato visto (por una búsqueda o por un comando). Si es nuevo, queda BLOQUEADO. */
-    fun seen(id: String, name: String? = null): Device {
+    fun seen(id: String, name: String? = null, kind: String? = null): Device {
         val now = System.currentTimeMillis()
         val d = synchronized(this) {
             val d = map.getOrPut(id) { Device(id, name.orEmpty(), Level.BLOQUEADO, now, now) }
             d.lastSeen = now
-            if (!name.isNullOrBlank()) d.name = name
+            if (!name.isNullOrBlank()) {
+                d.name = name
+                if (d.model.isBlank()) d.model = name
+                if (d.vendor.isBlank()) d.vendor = guessVendor(name)
+            }
+            if (!kind.isNullOrBlank()) d.kind = kind
             d
         }
         save()
         return d
+    }
+
+    /** Lo ajusta el usuario en la ficha del aparato (o lo descubre una exploración). */
+    fun setInfo(id: String, vendor: String? = null, model: String? = null, firmware: String? = null, kind: String? = null) {
+        synchronized(this) {
+            map[id]?.let { d ->
+                vendor?.let { d.vendor = it.trim() }
+                model?.let { d.model = it.trim() }
+                firmware?.let { d.firmware = it.trim() }
+                kind?.let { d.kind = it.trim() }
+            }
+        }
+        save()
     }
 
     /** SOLO desde la pantalla del celular. */

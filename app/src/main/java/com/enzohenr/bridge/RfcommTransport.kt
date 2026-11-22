@@ -106,12 +106,14 @@ class RfcommTransport(
 
     private fun bonded(bt: BluetoothAdapter): Reply {
         val arr = JSONArray()
-        val found = LinkedHashMap<String, String>()
+        val found = ArrayList<Found>()
         for (d in bt.bondedDevices.orEmpty()) {
             val nm = d.name ?: ""
-            found[d.address] = nm
+            val kind = DeviceKinds.fromClass(d.bluetoothClass?.deviceClass)
+            found += Found(d.address, nm, kind)
             arr.put(
                 JSONObject().put("dev", d.address).put("nombre", nm).put("tipo", typeText(d.type))
+                    .put("tipo_aparato", kind)
                     .put("conectado", isConnected(d))
                     .put("servicios", uuidList(d.uuids))
             )
@@ -149,6 +151,7 @@ class RfcommTransport(
             .put("emparejado", bondText(d.bondState))
             .put("conectado", isConnected(d))
             .put("clase", d.bluetoothClass?.let { "0x" + Integer.toHexString(it.deviceClass) } ?: JSONObject.NULL)
+            .put("tipo_aparato", DeviceKinds.fromClass(d.bluetoothClass?.deviceClass))
             .put("bateria", battery(d))
             .put("servicios", uuidList(fresh ?: d.uuids))
             .put("sdp_actualizado", fresh != null)

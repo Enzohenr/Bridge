@@ -31,7 +31,6 @@ class BridgeService : Service() {
         settings = Settings(this)
         dispatcher = Dispatcher(App.devices, App.catalog)
         dispatcher.register(SysTransport({ status() }, dispatcher, App.devices, App.catalog))
-        dispatcher.register(LoopTransport())
         rfcomm = RfcommTransport(this) { id, e -> dispatcher.observe(id, e) }.also { dispatcher.register(it) }
     }
 

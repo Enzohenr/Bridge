@@ -17,5 +17,7 @@ object App {
         EventLog.init(ctx)
         devices = Devices(File(dir, "aparatos.json"))
         catalog = Catalog(File(dir, "catalogo"))
+        // El aparato de prueba ya no se usa en la app (solo en las pruebas internas)
+        devices.get("loop:prueba")?.let { devices.forget(it.id) }
     }
 }
