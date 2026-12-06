@@ -66,7 +66,14 @@ class Devices(private val file: File?) {
         try {
             file?.takeIf { it.exists() }?.let { f ->
                 val arr = JSONArray(f.readText())
-                for (i in 0 until arr.length()) Device.fromJson(arr.getJSONObject(i)).let { map[it.id] = it }
+                for (i in 0 until arr.length()) Device.fromJson(arr.getJSONObject(i)).let { d ->
+                    // Aparatos guardados antes de la v0.4: completar fabricante y modelo desde el nombre
+                    if (d.name.isNotBlank()) {
+                        if (d.model.isBlank()) d.model = d.name
+                        if (d.vendor.isBlank()) d.vendor = guessVendor(d.name)
+                    }
+                    map[d.id] = d
+                }
             }
         } catch (_: Exception) { }
     }
