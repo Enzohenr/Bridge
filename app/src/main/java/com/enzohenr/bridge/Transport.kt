@@ -113,7 +113,7 @@ class SysTransport(
     private val catalog: Catalog,
 ) : Transport {
     override val name = "sys"
-    override val ops = listOf("ping", "help", "devices", "catalog", "knowledge", "report")
+    override val ops = listOf("ping", "help", "devices", "catalog", "knowledge", "report", "crash")
     override val generalOps = ops.toSet()
     override val listenOps = emptySet<String>()
 
@@ -158,6 +158,7 @@ class SysTransport(
                 else -> Reply(Reply.OK, App.knowledge.forDevice(d))
             }
         }
+        "crash" -> App.lastCrash()?.let { Reply(Reply.OK, it) } ?: Reply(Reply.OK, "sin errores guardados")
         "report" -> {
             // args: {"id":"rfcomm:AA:.."} → último informe de exploración (borrador de hoja técnica)
             val id = cmd.args.optString("id", "")

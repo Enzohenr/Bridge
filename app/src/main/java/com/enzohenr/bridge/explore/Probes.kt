@@ -171,8 +171,10 @@ object Probes {
                 s.ex.sleep(600)
                 s.audio.volume = (max * 0.75).toInt()
                 s.audio.tone()
+            } catch (e: SecurityException) {
+                return no("Android no dejó cambiar el volumen (${e.message})")
             } finally {
-                s.audio.volume = before
+                try { s.audio.volume = before } catch (_: Throwable) { }
                 s.ex.notice(null)
             }
             return fromAnswer(s.ex.ask("¿El segundo tono sonó más fuerte que el primero?", false))

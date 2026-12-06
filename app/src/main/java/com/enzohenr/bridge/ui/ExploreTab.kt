@@ -41,7 +41,7 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
         override fun notice(text: String?) = ui.a.runOnUiThread { showNotice(text) }
         override fun finished(report: String) = ui.a.runOnUiThread {
             lastReport = report
-            refresh()
+            try { refresh() } catch (e: Throwable) { EventLog.add("error", "Explorar: ${e.javaClass.simpleName}: ${e.message}") }
         }
     })
 

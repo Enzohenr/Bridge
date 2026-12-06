@@ -119,7 +119,8 @@ class Explorer(private val ctx: Context, private val out: Listener) {
                     p.run(s)
                 } catch (e: Abort) {
                     throw e
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
+                    EventLog.add("error", "Prueba ${p.id}: ${e.javaClass.simpleName}: ${e.message}")
                     Probes.Result(p, "error", "${e.javaClass.simpleName}: ${e.message}")
                 }
                 s.results += r
@@ -133,14 +134,19 @@ class Explorer(private val ctx: Context, private val out: Listener) {
         } catch (e: Abort) {
             endNote = "Detenida: ${e.message}"
             out.log("■ $endNote")
-        } catch (e: Exception) {
-            endNote = "Error: ${e.message}"
+        } catch (e: Throwable) {
+            endNote = "Error: ${e.javaClass.simpleName}: ${e.message}"
             out.log("■ $endNote")
         } finally {
             out.ask(null)
             out.notice(null)
-            val report = Report.build(s, synchronized(marks) { marks.toList() }, started, endNote, sets(o))
-            try { App.saveReport(d.id, report) } catch (_: Exception) { }
+            val report = try {
+                Report.build(s, synchronized(marks) { marks.toList() }, started, endNote, sets(o))
+            } catch (e: Throwable) {
+                EventLog.add("error", "Informe: ${e.javaClass.simpleName}: ${e.message}")
+                "# ${d.name}\n\nNo se pudo armar el informe: ${e.message}\n\n" + s.results.joinToString("\n") { "- ${it.probe.title}: ${it.result} ${it.detail}" }
+            }
+            try { App.saveReport(d.id, report) } catch (_: Throwable) { }
             EventLog.add("info", "Exploración de ${d.id}: $endNote")
             running = false
             if (App.explorer === this) App.explorer = null

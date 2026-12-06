@@ -19,7 +19,8 @@ class LogTab(private val ui: Ui) : Tab {
     )
 
     override fun refresh() {
-        log.text = EventLog.recentLines().asReversed().joinToString("\n").ifEmpty { "(vacío)" }
+        val crash = com.enzohenr.bridge.App.lastCrash()?.lineSequence()?.take(6)?.joinToString("\n")
+        log.text = (if (crash != null) "ÚLTIMO CIERRE INESPERADO:\n$crash\n\n" else "") + EventLog.recentLines().asReversed().joinToString("\n").ifEmpty { "(vacío)" }
     }
 
     private fun share() {

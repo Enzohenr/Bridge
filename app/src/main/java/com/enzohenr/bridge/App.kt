@@ -37,6 +37,7 @@ object App {
         if (::devices.isInitialized) return
         val app = ctx.applicationContext
         context = app
+        installCrashCatcher(File(app.filesDir, "ultimo_error.txt"))
         val dir = app.filesDir
         EventLog.init(app)
         devices = Devices(File(dir, "aparatos.json"))
@@ -58,6 +59,25 @@ object App {
         dispatcher.closeAll()
         return devices.downgradeAll()
     }
+
+    /** Si la app se cae, guarda el motivo (se lee con "sys crash" o en el Registro al volver a abrir). */
+    private fun installCrashCatcher(f: File) {
+        crashFile = f
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val sw = java.io.StringWriter()
+                e.printStackTrace(java.io.PrintWriter(sw))
+                f.writeText("${java.util.Date()} · hilo ${t.name}\n$sw".take(20_000))
+            } catch (_: Throwable) { }
+            prev?.uncaughtException(t, e)
+        }
+    }
+
+    lateinit var crashFile: File
+        private set
+
+    fun lastCrash(): String? = if (::crashFile.isInitialized && crashFile.exists()) crashFile.readText() else null
 
     fun saveReport(deviceId: String, markdown: String): File {
         reports.mkdirs()
