@@ -52,3 +52,7 @@ BB 0C 08 | 80 25 90 3D 00 FC A3 BA | 00 BB
 - Devolverle sus tipos vacíos (`BB 01 00 00 BB`, `BB 03…`, `BB 04…`, `BB 0C…`): sin respuesta.
   Probable: las órdenes usan otros tipos o requieren el byte extra/datos. Siguiente: captura de SafeRiding o nivel 3.
 - "AT" no lo entiende (lo que llegó fueron tramas 01 espontáneas).
+- Barrido nivel 3 manual (05-12-2026): tipos 02, 05–0B, 0D–13 enviados vacíos (`BB tt 00 00 BB`), uno por uno con
+  vigilancia. Ninguno respondió ni cortó la conexión. Tras 11–13 llegaron tramas 01 (estado intercom) que también
+  aparecen solas cada ~5–15 s, así que probablemente no son respuesta. Conclusión: el V6 ignora órdenes vacías;
+  probablemente exige datos, un byte de control correcto o tipos fuera de ese rango.
