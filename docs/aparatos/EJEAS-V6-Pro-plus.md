@@ -44,3 +44,11 @@ BB 0C 08 | 80 25 90 3D 00 FC A3 BA | 00 BB
 
 ## Próximos pasos
 - Capturar con el registro HCI de Android lo que la app SafeRiding envía (preguntas/órdenes del protocolo).
+
+## Exploración automática (05-12-2026, Bridge v0.4.3, nivel 2)
+- Bridge reconoció solo el formato: abre/cierra BB, largo en pos. 2, tipo en pos. 1, 1 byte extra antes del cierre.
+- **Hipótesis nueva:** trama 01, posición 6 = nivel de batería en barras: `04` con 80 % (22-11) y `03` con 50 % (05-12).
+- Botones multimedia llegan por AVRCP (volumen −, pausa). Volumen desde el celular: el usuario no notó cambio.
+- Devolverle sus tipos vacíos (`BB 01 00 00 BB`, `BB 03…`, `BB 04…`, `BB 0C…`): sin respuesta.
+  Probable: las órdenes usan otros tipos o requieren el byte extra/datos. Siguiente: captura de SafeRiding o nivel 3.
+- "AT" no lo entiende (lo que llegó fueron tramas 01 espontáneas).
