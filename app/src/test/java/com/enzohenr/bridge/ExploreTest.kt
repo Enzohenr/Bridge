@@ -71,4 +71,22 @@ class ExploreTest {
         assertNotNull(k.isBlacklisted(jbl2, "bb0900 00bb"))
         assertNull(k.isBlacklisted(otro, "BB 09 00 00 BB"))
     }
+
+    @Test fun variantesDelBarrido() {
+        val f = FrameAnalyzer.analyze(saludo).format!!
+        val ex = saludo[0]
+        assertEquals("BB 05 00 00 BB", FrameAnalyzer.hex(FrameAnalyzer.buildFrame(f, ex, 0x05, ByteArray(0), FrameAnalyzer.Check.CERO)!!))
+        // suma de 05 01 01 = 07 ; xor = 05
+        assertEquals("BB 05 01 01 07 BB", FrameAnalyzer.hex(FrameAnalyzer.buildFrame(f, ex, 0x05, byteArrayOf(1), FrameAnalyzer.Check.SUMA)!!))
+        assertEquals("BB 05 01 01 05 BB", FrameAnalyzer.hex(FrameAnalyzer.buildFrame(f, ex, 0x05, byteArrayOf(1), FrameAnalyzer.Check.XOR)!!))
+    }
+
+    @Test fun barridoNoRepite() {
+        val k = Knowledge(null)
+        val v6 = Device("rfcomm:VV", "V6 Pro+", Level.INTERACTUAR, 0, 0, DeviceKinds.AUDIFONOS, "EJEAS", "V6 Pro+")
+        k.markSwept(v6, "BB 05 00 00 BB")
+        assertTrue(k.wasSwept(v6, "bb050000bb"))
+        val otro = Device("rfcomm:WW", "X", Level.INTERACTUAR, 0, 0, DeviceKinds.AUDIFONOS, "EJEAS", "V4")
+        assertTrue(!k.wasSwept(otro, "BB 05 00 00 BB"))
+    }
 }

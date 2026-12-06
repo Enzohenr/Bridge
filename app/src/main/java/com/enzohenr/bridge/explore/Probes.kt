@@ -10,7 +10,7 @@ import org.json.JSONObject
  * Para sumar un perfil nuevo (BLE, red…) basta agregar pruebas aquí.
  *
  * Riesgo: 0 = no envía nada propio al aparato · 1 = solo preguntas/controles estándar
- *         2 = le devuelve sus propios tipos de mensaje (con vigilancia).
+ *         2 = le devuelve sus propios tipos de mensaje · 3 = barrido de tipos desconocidos (con vigilancia).
  */
 object Probes {
     class Result(val probe: Probe, val result: String, val detail: String)
@@ -74,6 +74,8 @@ object Probes {
         override fun run(s: Explorer.Session): Result {
             val got = s.listen(6000, "escuchar al abrir")
             val a = s.analyze()
+            // Lo que manda solo antes de enviarle nada = ruido conocido (no cuenta como respuesta después)
+            a.format?.typePos?.let { tp -> a.frames.forEach { f -> if (tp < f.size) s.noiseTypes += f[tp].toInt() and 0xFF } }
             return if (got.isEmpty() && a.frames.isEmpty()) no("no mandó nada en 6 s") else ok(a.text)
         }
     }
@@ -100,7 +102,7 @@ object Probes {
         override fun run(s: Explorer.Session): Result {
             val answers = ArrayList<String>()
             for (q in listOf("AT\r\n", "ATI\r\n")) {
-                val got = s.send(q.toByteArray(), "saludo estándar ${q.trim()}")
+                val got = s.send(q.toByteArray(), "saludo estándar ${q.trim()}").filter { !s.isNoise(it) }
                 got.forEach { answers += "${q.trim()} → ${ascii(it).trim()} (${FrameAnalyzer.hex(it)})" }
             }
             return when {
@@ -197,6 +199,59 @@ object Probes {
         }
     }
 
+    private val barrido = object : Probe("serie.barrido", "Barrido de tipos desconocidos", "serie", 3, false) {
+        override fun applies(s: Explorer.Session): Boolean {
+            val f = s.analysis?.format
+            return s.channelOpen && f?.lengthPos != null && f.typePos != null
+        }
+
+        override fun run(s: Explorer.Session): Result {
+            val a = s.analysis!!
+            val f = a.format!!
+            val tp = f.typePos!!
+            val example = a.frames.first()
+            val known = a.frames.mapNotNull { fr -> if (tp < fr.size) fr[tp].toInt() and 0xFF else null }.toSet()
+            // Variantes de menos a más: vacío → con 1 byte → byte de control calculado
+            val checks = if (f.trailer > 0) listOf(FrameAnalyzer.Check.CERO, FrameAnalyzer.Check.SUMA, FrameAnalyzer.Check.XOR)
+            else listOf(FrameAnalyzer.Check.CERO)
+            val types = (0x00..0x7F).filter { it !in known && it != f.start && it != f.end }
+            val plan = ArrayList<Pair<String, ByteArray>>()
+            for (data in listOf(ByteArray(0), byteArrayOf(0), byteArrayOf(1))) for (c in checks) for (t in types) {
+                val fr = FrameAnalyzer.buildFrame(f, example, t, data, c) ?: continue
+                plan += "tipo ${FrameAnalyzer.hex(t)}, ${data.size} dato(s), control ${c.name.lowercase()}" to fr
+            }
+            val distinct = plan.distinctBy { FrameAnalyzer.hex(it.second) }
+            val pending = distinct.filter { !App.knowledge.wasSwept(s.device, FrameAnalyzer.hex(it.second)) }
+            s.ex.log("  Barrido: ${pending.size} variantes pendientes (${distinct.size - pending.size} ya probadas antes en este modelo).")
+            val hits = ArrayList<String>()
+            var tried = 0
+            for ((label, fr) in pending) {
+                if (s.sends >= s.maxSends) break
+                val hex = FrameAnalyzer.hex(fr)
+                val got = (s.send(fr, "barrido: $label") + s.listen(700, "respuesta barrido")).filter { !s.isNoise(it) }
+                tried++
+                if (got.isNotEmpty()) {
+                    val line = "$hex ($label) → ${got.joinToString(" / ") { FrameAnalyzer.hex(it) }}"
+                    hits += line
+                    s.ex.log("  ★ respondió: $line")
+                } else {
+                    App.knowledge.markSwept(s.device, hex)
+                }
+                if (s.userSet && tried % 10 == 0) {
+                    val seen = s.ex.ask("¿El aparato dijo, sonó o hizo algo en el último rato?", s.stopIfNoAnswer)
+                    if (seen == true) {
+                        hits += "el usuario notó algo entre los envíos ${tried - 9} y $tried (último: $hex)"
+                        s.ex.log("  ★ notaste algo cerca de $hex")
+                    }
+                }
+            }
+            val left = pending.size - tried
+            val summary = "probadas $tried de ${pending.size} pendientes" + (if (left > 0) " (quedan $left para otra pasada)" else "")
+            return if (hits.isNotEmpty()) ok("$summary. Respuestas: " + hits.joinToString(" · ").take(1800))
+            else no("$summary. Ninguna variante respondió.")
+        }
+    }
+
     /** Orden de ejecución: primero lo que no envía nada, luego lo estándar, al final lo de más riesgo. */
-    val all: List<Probe> = listOf(ficha, bateria, abrir, escuchar, tono, botonesAudio, botones, volumen, at, ecoTipos)
+    val all: List<Probe> = listOf(ficha, bateria, abrir, escuchar, tono, botonesAudio, botones, volumen, at, ecoTipos, barrido)
 }

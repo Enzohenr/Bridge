@@ -63,6 +63,26 @@ class Knowledge(private val file: File?) {
         save()
     }
 
+    /** Envíos del barrido ya probados sin respuesta, por modelo/firmware (para no repetirlos). */
+    @Synchronized
+    fun markSwept(d: Device, hex: String) {
+        for (k in specificKeys(d).filter { !it.startsWith("fabricante:") }) {
+            val arr = node(k).optJSONArray("barrido_sin_respuesta") ?: JSONArray().also { node(k).put("barrido_sin_respuesta", it) }
+            arr.put(norm(hex))
+        }
+        save()
+    }
+
+    @Synchronized
+    fun wasSwept(d: Device, hex: String): Boolean {
+        val h = norm(hex)
+        for (k in specificKeys(d).filter { !it.startsWith("fabricante:") }) {
+            val arr = root.optJSONObject(k)?.optJSONArray("barrido_sin_respuesta") ?: continue
+            for (i in 0 until arr.length()) if (arr.optString(i) == h) return true
+        }
+        return false
+    }
+
     @Synchronized
     fun addBlacklist(d: Device, hex: String, reason: String) {
         for (k in specificKeys(d)) {

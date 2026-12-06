@@ -137,6 +137,14 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
 
     override fun onShow() = refresh()
 
+    /** El nivel 3 solo corre con esta pantalla abierta: al salir se pausa. */
+    override fun onHide() {
+        if (explorer.running && level >= 3 && !explorer.paused) {
+            explorer.pause()
+            EventLog.add("info", "Barrido en pausa: saliste de Explorar")
+        }
+    }
+
     override fun refresh() {
         refreshDevices()
         refreshOptions()
@@ -174,7 +182,7 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
         deviceInfo.setPadding(0, ui.dp(8), 0, 0)
     }
 
-    private fun maxLevel(d: Device) = if (d.level == Level.INTERACTUAR) 2 else 0
+    private fun maxLevel(d: Device) = if (d.level == Level.INTERACTUAR) 3 else 0
 
     // ---------- opciones ----------
 
@@ -189,16 +197,18 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
         val max = d?.let { maxLevel(it) } ?: 0
         levelChips.removeAllViews()
         for (l in 0..3) {
-            val enabled = l <= max && l < 3
+            val enabled = l <= max
             levelChips.addView(ui.chip(l.toString(), if (enabled) ui.amber else ui.grey, level == l) {
                 if (enabled) { level = l; refreshOptions() }
-                else ui.toast(if (l == 3) "El nivel 3 llega en una próxima versión" else "Para niveles 1 y 2 el aparato debe estar en Interactuar")
+                else ui.toast("Para niveles 1 a 3 el aparato debe estar en Interactuar")
             }.apply { layoutParams = ui.weight(0, if (l < 3) 6 else 0) })
         }
         levelHelp.text = when (level) {
             0 -> "0 · Escuchar: ficha, abrir canales y grabar lo que manda. No le envía nada propio."
             1 -> "1 · Controles estándar: volumen, saludo \"AT\"… pensados para cualquier aparato."
-            else -> "2 · Le devuelve sus propios tipos de mensaje (vacíos), con vigilancia y lista negra."
+            2 -> "2 · Le devuelve sus propios tipos de mensaje (vacíos), con vigilancia y lista negra."
+            else -> "3 · Barrido: prueba tipos desconocidos con variantes (vacío, 1 dato, byte de control). " +
+                "Hasta 60 envíos, se pausa si sales de esta pantalla. Peor caso: un reset de fábrica del aparato."
         } + "\nPruebas incluidas: " + Probes.all.count { (if (it.user) user else auto) && it.risk <= level }
         levelHelp.setPadding(0, ui.dp(6), 0, 0)
 
@@ -224,11 +234,23 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
 
     private fun start() {
         val d = selected() ?: return ui.toast("Elige un aparato")
-        lines.clear()
-        live.text = ""
-        lastReport = null
-        explorer.start(Explorer.Options(d, auto, user, level, stopIfNoAnswer))
-        refreshControls()
+        val go = {
+            lines.clear()
+            live.text = ""
+            lastReport = null
+            explorer.start(Explorer.Options(d, auto, user, level, stopIfNoAnswer))
+            refreshControls()
+        }
+        if (level >= 3) {
+            AlertDialog.Builder(ui.a)
+                .setTitle("Nivel 3: barrido")
+                .setMessage("Se enviarán hasta 60 mensajes desconocidos a ${d.name.ifBlank { d.id }}, uno cada ~3 s. " +
+                    "Si deja de responder, se detiene. Lo peor probable es un reset de fábrica (hay que volver a emparejarlo). " +
+                    "Quédate en esta pantalla con Detener a mano.")
+                .setPositiveButton("Iniciar") { _, _ -> go() }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        } else go()
     }
 
     private fun mark() {

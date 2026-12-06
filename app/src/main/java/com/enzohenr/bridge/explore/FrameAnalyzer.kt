@@ -97,6 +97,35 @@ object FrameAnalyzer {
         return out.toByteArray()
     }
 
+    /** Cómo calcular el byte extra antes del cierre (si el formato lo tiene). */
+    enum class Check { CERO, SUMA, XOR }
+
+    /**
+     * Arma un mensaje del [type] con [data], copiando la cabecera de [example] y calculando
+     * el byte extra según [check] (sobre los bytes entre el inicio y el byte extra, sin incluirlos).
+     */
+    fun buildFrame(format: Format, example: ByteArray, type: Int, data: ByteArray, check: Check): ByteArray? {
+        val lp = format.lengthPos ?: return null
+        val tp = format.typePos ?: return null
+        if (lp >= example.size || tp >= example.size || data.size > 255) return null
+        val header = example.copyOfRange(0, lp + 1)
+        header[tp] = type.toByte()
+        header[lp] = data.size.toByte()
+        val body = header.toList() + data.toList()
+        val out = ArrayList<Byte>(body)
+        val from = if (format.start != null) 1 else 0
+        repeat(maxOf(0, format.trailer)) { i ->
+            val v = when (check) {
+                Check.CERO -> 0
+                Check.SUMA -> body.drop(from).sumOf { it.toInt() and 0xFF } and 0xFF
+                Check.XOR -> body.drop(from).fold(0) { a, b -> a xor (b.toInt() and 0xFF) }
+            }
+            out.add(if (i == 0) v.toByte() else 0)
+        }
+        format.end?.let { out.add(it.toByte()) }
+        return out.toByteArray()
+    }
+
     // ---------- piezas ----------
 
     /** El valor que aparece en al menos el 70 % (y en 2 o más) de los casos. */

@@ -87,9 +87,11 @@ class Explorer(private val ctx: Context, private val out: Listener) {
         val maxLevel = when (App.devices.level(d.id)) {
             Level.BLOQUEADO -> -1
             Level.ESCUCHAR -> 0
-            Level.INTERACTUAR -> 2
+            Level.INTERACTUAR -> 3
         }
         val s = Session(this, d, minOf(o.level, maxLevel))
+        s.userSet = o.user
+        s.stopIfNoAnswer = o.stopIfNoAnswer
         session = s
         val started = System.currentTimeMillis()
         var endNote = "Terminada."
@@ -223,6 +225,19 @@ class Explorer(private val ctx: Context, private val out: Listener) {
         var analysis: FrameAnalyzer.Result? = null
         var channelOpen = false
         var sends = 0
+        /** Límite de envíos: 20 en niveles 1–2, 60 en el nivel 3 (barrido). */
+        val maxSends: Int get() = if (level >= 3) 60 else 20
+        /** Tipos que el aparato manda solo (vistos antes de enviarle nada): no cuentan como respuesta. */
+        val noiseTypes = HashSet<Int>()
+        /** Opciones del usuario que las pruebas necesitan. */
+        var userSet = false
+        var stopIfNoAnswer = false
+
+        /** ¿Este mensaje es "ruido" conocido (un tipo que el aparato manda solo)? */
+        fun isNoise(frame: ByteArray): Boolean {
+            val tp = analysis?.format?.typePos ?: return false
+            return tp < frame.size && (frame[tp].toInt() and 0xFF) in noiseTypes
+        }
         val alerts = ArrayList<String>()
         val audio by lazy { AudioTools(App.context) }
 
@@ -283,7 +298,7 @@ class Explorer(private val ctx: Context, private val out: Listener) {
                 ex.log("  ⊘ no enviado: $reason")
                 return emptyList()
             }
-            if (sends >= MAX_SENDS) throw Abort("se alcanzó el límite de $MAX_SENDS envíos por exploración")
+            if (sends >= maxSends) throw Abort("se alcanzó el límite de $maxSends envíos por exploración")
             sends++
             ex.sleep(SEND_GAP_MS)
             val r = exec("write", JSONObject().put("hex", hex).put("wait", 1500), nota)
@@ -306,7 +321,6 @@ class Explorer(private val ctx: Context, private val out: Listener) {
         }
 
         companion object {
-            const val MAX_SENDS = 20
             const val SEND_GAP_MS = 2500L
         }
     }
