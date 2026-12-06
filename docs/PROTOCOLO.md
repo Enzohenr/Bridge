@@ -79,6 +79,8 @@ Un aparato nuevo hereda lo de su modelo, fabricante y tipo. La lista negra aplic
 ## Exploración (pestaña Explorar, v0.4.1)
 Pruebas genéricas por perfil (`explore/Probes.kt`): general, puerto serie, audio. Sets: automáticas / de usuario
 (preguntas Sí/No con aviso y vibración). Riesgo 0 (no envía nada propio), 1 (controles estándar), 2 (devolver sus
-propios tipos vacíos). Nivel máximo según permiso: Escuchar → 0, Interactuar → 2. Resguardos (`explore/Guard.kt`):
+propios tipos vacíos), 3 (barrido de tipos desconocidos con variantes: vacío, 1 dato, byte de control CERO/SUMA/XOR;
+máx 60 envíos; se pausa al salir de Explorar; salta lo ya probado en el mismo modelo). Nivel máximo: Escuchar → 0,
+Interactuar → 3. Los tipos que el aparato manda solo antes de enviarle nada se tratan como ruido. Resguardos (`explore/Guard.kt`):
 nunca protocolos de actualización de firmware (GAIA `FF 01`), máx 256 bytes, lista negra, máx 20 envíos con 2,5 s
 entre cada uno, vigilancia (si cierra el canal o se desconecta: lista negra y se detiene).
