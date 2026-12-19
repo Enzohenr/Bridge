@@ -4,7 +4,7 @@ Puente entre Claude (en la nube) y aparatos cercanos a tu celular: Bluetooth cl�
 Bluetooth LE y red local. Nació del puente de NavBie (`hola-ktm`) y es independiente.
 
 ```
-Claude ──CMD──▶ issue de GitHub (buzón, repo PRIVADO) ◀──lee── App Bridge ──▶ aparato
+Claude ──CMD──▶ issue de GitHub (buzón: repo PRIVADO aparte) ◀──lee── App Bridge ──▶ aparato
        ◀─RESP──                                       ──escribe─▶
 ```
 
@@ -14,7 +14,9 @@ Claude ──CMD──▶ issue de GitHub (buzón, repo PRIVADO) ◀──lee─
 
 ## Seguridad
 
-- El repo debe ser **privado**; si es público, la app no arranca el puente.
+- El código (este repo) puede ser público. El **buzón** va en otro repo, **privado**
+  (por defecto `Enzohenr/bridge-buzon`, se cambia en Ajustes → Avanzado): ahí quedan los comandos y lo que la app
+  reporta de los aparatos (nombres, direcciones). Si el repo del buzón es público, la app no arranca el puente.
 - Solo se aceptan comandos escritos por el usuario autorizado (por defecto `Enzohenr`).
 - No se ejecutan comandos escritos antes de encender el puente.
 - Nada que escriba en un aparato pasa sin permiso dado **en el celular** (etapa 2 en adelante;
@@ -27,5 +29,5 @@ Claude ──CMD──▶ issue de GitHub (buzón, repo PRIVADO) ◀──lee─
 
 ## Token de GitHub (lo crea Enzo)
 
-Token *fine-grained*, solo para el repo `Enzohenr/bridge`, con permiso **Issues: Read and write**
+Token *fine-grained*, solo para el repo del buzón (`Enzohenr/bridge-buzon`), con permiso **Issues: Read and write**
 (Metadata: read se agrega solo). Se pega en la app → Guardar.

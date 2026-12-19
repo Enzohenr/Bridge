@@ -1,6 +1,6 @@
 # EJEAS V6 Pro+ (intercomunicador de casco)
 
-Hoja técnica en construcción, armada con Bridge. Dirección: `00:12:6F:61:06:D2`.
+Hoja técnica en construcción, armada con Bridge.
 
 ## Lo que se sabe de fuentes públicas
 - Botones: MOTOR/A (encender), B, C, D, E, Teléfono, Volumen +/−. A–E son las 5 "ranuras" de intercom

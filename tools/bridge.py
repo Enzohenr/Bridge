@@ -11,11 +11,13 @@ Usa `gh api` (ya autenticado en el entorno de Claude).
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
 
-REPO = "Enzohenr/bridge"
+# Repo del buzón (privado). El código vive aparte en Enzohenr/bridge.
+REPO = os.environ.get("BRIDGE_REPO", "Enzohenr/bridge-buzon")
 
 
 def gh(path, method="GET", data=None):

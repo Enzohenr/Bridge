@@ -14,8 +14,9 @@ import javax.crypto.spec.GCMParameterSpec
 class Settings(ctx: Context) {
     private val p = ctx.applicationContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
 
+    /** Repo PRIVADO del buzón (issues). El código de la app vive aparte y puede ser público. */
     var repo: String
-        get() = p.getString("repo", null) ?: "Enzohenr/bridge"
+        get() = p.getString("repo", null) ?: "Enzohenr/bridge-buzon"
         set(v) = p.edit().putString("repo", v.trim()).apply()
 
     /** Único usuario de GitHub cuyos comandos se aceptan. */

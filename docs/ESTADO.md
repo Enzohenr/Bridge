@@ -4,7 +4,8 @@
 - Celular: Samsung S24, Android 16. Cada push a main publica un release `v<versión>` con el APK.
   **En cada entrega, darle a Enzo el link directo**: `https://github.com/Enzohenr/Bridge/releases/download/v<versión>/Bridge-<versión>.apk`
   (siempre la última: `https://github.com/Enzohenr/Bridge/releases/latest/download/Bridge.apk`).
-- Repo privado `Enzohenr/bridge`. Proyecto hermano: `hola-ktm` (NavBie), del que salió el puente.
+- Código en `Enzohenr/bridge`; buzón (issues) en el repo **privado** `Enzohenr/bridge-buzon`, para poder publicar el código
+  sin exponer lo que la app reporta de los aparatos. Proyecto hermano: `hola-ktm` (NavBie), del que salió el puente.
 - Entorno de Claude: solo llega a GitHub y repositorios de paquetes (no ntfy, no Cloudflare, no Firebase).
 - Claude no puede crear repos ni tocar los secretos de Actions; Enzo hace esos pasos.
 
@@ -53,7 +54,7 @@ para armar después su hoja técnica. Cortar todo baja Interactuar → Escuchar.
 - Ordenar: conectados y con permiso arriba; botón Olvidar.
 - Elegir/conectar aparatos desde la misma app (buscar cercanos, emparejar, conectar), sin pasar por Ajustes de Android.
 
-### Prueba 22-11-2026 (v0.3.0) — JBL Go 3 (F8:5C:7D:D0:3F:09)
+### Prueba 22-11-2026 (v0.3.0) — JBL Go 3
 - `bonded`: 11 aparatos emparejados, todos anotados como Bloqueado.
 - JBL Go 3: clase 0x414 (audio, parlante). Servicios SDP: solo A2DP (receptor) y AVRCP. Batería: no informada.
 - Sin canal de datos: SPP (1101) rechazado y canales RFCOMM 1–5 rechazados (el método interno funciona).
