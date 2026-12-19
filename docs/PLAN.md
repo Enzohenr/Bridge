@@ -9,7 +9,7 @@ Cada etapa termina con un APK que Enzo instala y prueba en el S24.
 | 3 | Bluetooth clásico (`rfcomm`): discover, open/read/write/close, reconexión. Programas de pasos (`seq`) | Pantalla conocida en la KTM + `restore` |
 | 4 | BLE 1: escaneo, servicios, lectura | Aparato BLE de la casa |
 | 5 | BLE 2: escritura y suscripción a avisos | Mismo aparato |
-| 6 | Red local: mDNS, TCP/UDP/HTTP solo a IPs privadas, escaneo de puertos limitado | Router / TV / impresora |
+| 6 (v0.5) | Red local: mDNS + SSDP, ficha UPnP, puertos comunes, TCP/UDP/HTTP solo a IPs privadas, perfil red en Explorar | TV Sharp |
 | Extra | "Timbre" GitHub → ntfy → app (aviso instantáneo, ahorra batería) | Medir demora |
 | Extra | Subir archivos grandes al repo (capturas, registros) | Subir un registro |
 | 7 | USB serial | Por definir |

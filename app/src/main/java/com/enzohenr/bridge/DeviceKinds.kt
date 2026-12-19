@@ -21,6 +21,7 @@ object DeviceKinds {
     const val IMAGEN = "cámara / impresora"
     const val JUGUETE = "juguete"
     const val RED = "red"
+    const val DOMOTICA = "domótica"
     const val DESCONOCIDO = "desconocido"
 
     /** [deviceClass] = BluetoothClass.getDeviceClass() (mayor | menor). */
@@ -44,6 +45,27 @@ object DeviceKinds {
             0x0700 -> VESTIBLE
             0x0800 -> JUGUETE
             0x0900 -> SALUD
+            else -> DESCONOCIDO
+        }
+    }
+
+    /**
+     * Tipo de un aparato de red según los servicios que anuncia (mDNS: "_googlecast._tcp"…)
+     * y sus anuncios SSDP/UPnP (tipo de aparato o servidor). Lo más específico gana: TV primero.
+     */
+    fun fromNet(services: Collection<String>, ssdp: Collection<String> = emptyList()): String {
+        val all = (services + ssdp).joinToString(" ").lowercase()
+        fun any(vararg k: String) = k.any { it in all }
+        return when {
+            all.isBlank() -> DESCONOCIDO
+            any("_googlecast", "_androidtvremote", "roku", "dial-multiscreen", "mediarenderer", "_viziocast", "_amzn-wplay",
+                "tvdevice", "_lgtv", "webos") -> TV
+            any("_ipp", "_printer", "_pdl-datastream", "_scanner", "_uscan", "printer:") -> IMAGEN
+            any("_spotify-connect", "_raop", "_sonos", "zoneplayer", "_amzn-alexa", "_alexa") -> AUDIO
+            any("_hap", "_matter", "_hue", "_homekit", "_miio", "_tuya") -> DOMOTICA
+            any("internetgatewaydevice", "wanipconnection", "_router") -> RED
+            any("_companion-link", "_apple-mobdev", "_androidremote") -> TELEFONO
+            any("_workstation", "_smb", "_ssh", "_sftp", "_afpovertcp", "_rdp") -> COMPUTADOR
             else -> DESCONOCIDO
         }
     }

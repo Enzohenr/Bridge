@@ -8,9 +8,9 @@ CMD {"v":1,"t":"<transporte>","op":"<operación>","dev":"<aparato>","args":{...}
 ```
 
 - `v`: versión del protocolo (opcional, 1).
-- `t`: transporte (opcional, `sys`). Hoy: `sys`. Luego: `loop`, `rfcomm`, `ble`, `tcp`, `udp`, `http`, `mdns`, `usb`.
+- `t`: transporte (opcional, `sys`). Hoy: `sys`, `rfcomm`, `net`. Luego: `ble`, `usb`.
 - `op`: operación. Comunes: `discover`, `info`, `open`, `read`, `write`, `subscribe`, `close`, `seq`.
-- `dev`: dirección del aparato (MAC, `ip:puerto`…), si aplica.
+- `dev`: dirección del aparato (MAC en `rfcomm`, IPv4 de la casa en `net`), si aplica.
 - `args`: argumentos. Los bytes van siempre en hexadecimal (`"hex":"0A0B"`).
 - `nota`: para qué mando el comando (opcional). Queda en el catálogo del aparato.
 - Atajo: `CMD ping` = `CMD {"t":"sys","op":"ping"}`.
@@ -84,3 +84,30 @@ máx 60 envíos; se pausa al salir de Explorar; salta lo ya probado en el mismo 
 Interactuar → 3. Los tipos que el aparato manda solo antes de enviarle nada se tratan como ruido. Resguardos (`explore/Guard.kt`):
 nunca protocolos de actualización de firmware (GAIA `FF 01`), máx 256 bytes, lista negra, máx 20 envíos con 2,5 s
 entre cada uno, vigilancia (si cierra el canal o se desconecta: lista negra y se detiene).
+
+
+## Red local: transporte `net` (v0.5)
+El aparato (`dev`) es su IPv4 de la red de la casa, p. ej. `192.168.1.20` → id `net:192.168.1.20`.
+Solo se aceptan 10.x, 172.16–31.x, 192.168.x y 169.254.x: una IP de internet o un nombre se rechaza (`MAL_FORMADO`)
+y ni siquiera se anota. El celular usa su red Wi-Fi aunque los datos móviles estén encendidos.
+
+| t | op | Grupo | Qué hace |
+|---|---|---|---|
+| net | discover | general | `args: {"ms":4000}` (1.500–10.000). Escucha mDNS (servicios `_x._tcp`, nombre, puerto, TXT) y SSDP (tipo, servidor, LOCATION). Lo encontrado queda Bloqueado |
+| net | local | general | IP del celular, prefijo, interfaz y puerta de enlace |
+| net | info | escuchar | Ficha: anuncios de la última búsqueda + descripción UPnP (nombre, fabricante, modelo, servicios) |
+| net | ports | escuchar | `args: {"ports":[80,8080]}` (máx 32; sin lista: 32 puertos comunes). Uno a la vez, 400 ms cada uno |
+| net | get | escuchar | `args: {"port":80,"path":"/","https":false}`. GET sin seguir redirecciones; hasta 64 KB |
+| net | open | escuchar | `args: {"port":10002}`. Conexión TCP; guarda lo que mande |
+| net | read | escuchar | `args: {"ms":1000}`. Igual que en `rfcomm` |
+| net | close | escuchar | Cierra la conexión TCP |
+| net | write | interactuar | `args: {"hex":"0A0B","wait":500,"port":10002}`. Envía por TCP (la abre si das el puerto) |
+| net | udp | interactuar | `args: {"port":1234,"hex":"0A0B","wait":1000}`. Envía un datagrama y junta lo que conteste esa IP |
+| net | http | interactuar | `args: {"port":80,"path":"/x","method":"POST","headers":{..},"body":"..."}` |
+
+Resguardos de red (`NetGuard` en `NetTools.kt`): rutas, cuerpos y mensajes con palabras de actualizar o resetear
+(firmware, upgrade, factory, reset, update, ota, wipe, flash, format, recovery, reboot, restore) responden `BLOQUEADO`;
+envíos de máx 1.024 bytes y cuerpos de máx 8 KB. HTTPS acepta certificados propios (solo en la red local).
+
+Explorar, perfil red (nivel 0, no envía nada propio): ficha, puertos abiertos, página principal de cada puerto web,
+y lo que manda cada puerto que no es web al conectarse.

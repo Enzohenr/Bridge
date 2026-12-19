@@ -98,15 +98,18 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
 
     // ---------- consola ----------
     private val consoleField = ui.field("", "bytes en hexadecimal, ej. BB 01 00 00 BB")
+    /** Puerto (solo aparatos de red). */
+    private val portField = ui.field("", "puerto de red, ej. 8080")
     private val consoleOut = ui.mono()
     private val consoleCard = ui.card(
         ui.title("Consola manual"),
         ui.hint("Solo con el aparato en Interactuar. Respeta la lista negra y los resguardos."),
         ui.row(
-            ui.secondary("Abrir canal") { console("open", JSONObject().put("uuid", "1101")) }.apply { layoutParams = ui.weight(8, 6) },
+            ui.secondary("Abrir canal") { consoleOpen() }.apply { layoutParams = ui.weight(8, 6) },
             ui.secondary("Leer") { console("read", JSONObject().put("ms", 500)) }.apply { layoutParams = ui.weight(8, 6) },
             ui.secondary("Cerrar") { console("close", JSONObject()) }.apply { layoutParams = ui.weight(8) },
         ),
+        portField,
         consoleField,
         ui.primary("Enviar") { consoleSend() },
         consoleOut,
@@ -151,6 +154,7 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
         refreshControls()
         val d = selected()
         consoleCard.visibility = if (d != null && d.level == Level.INTERACTUAR) View.VISIBLE else View.GONE
+        portField.visibility = if (d?.transport == "net") View.VISIBLE else View.GONE
         markCard.visibility = if (d != null) View.VISIBLE else View.GONE
         reportRow.visibility = if (d != null && App.lastReport(d.id) != null) View.VISIBLE else View.GONE
     }
@@ -204,7 +208,7 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
             }.apply { layoutParams = ui.weight(0, if (l < 3) 6 else 0) })
         }
         levelHelp.text = when (level) {
-            0 -> "0 · Escuchar: ficha, abrir canales y grabar lo que manda. No le envía nada propio."
+            0 -> "0 · Escuchar: ficha, abrir canales y grabar lo que manda (en red: puertos comunes y sus páginas). No le envía nada propio."
             1 -> "1 · Controles estándar: volumen, saludo \"AT\"… pensados para cualquier aparato."
             2 -> "2 · Le devuelve sus propios tipos de mensaje (vacíos), con vigilancia y lista negra."
             else -> "3 · Barrido: prueba tipos desconocidos con variantes (vacío, 1 dato, byte de control). " +
@@ -272,12 +276,25 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
         }.start()
     }
 
+    /** Puerto escrito en la consola (aparatos de red), o null si falta. */
+    private fun port(): Int? = portField.text.toString().trim().toIntOrNull()?.takeIf { it in 1..65535 }
+
+    private fun consoleOpen() {
+        val d = selected() ?: return
+        if (d.transport == "net") {
+            val p = port() ?: return ui.toast("Escribe el puerto (ej. 8080)")
+            console("open", JSONObject().put("port", p))
+        } else console("open", JSONObject().put("uuid", "1101"))
+    }
+
     private fun consoleSend() {
         val d = selected() ?: return
         val bytes = FrameAnalyzer.parseHex(consoleField.text.toString()) ?: return ui.toast("Hexadecimal inválido")
         Guard.refuse(d, bytes)?.let { return ui.toast("No se envía: $it") }
         EventLog.add("info", "Consola → ${d.id}: ${FrameAnalyzer.hex(bytes)}")
-        console("write", JSONObject().put("hex", FrameAnalyzer.hex(bytes)).put("wait", 1500))
+        val args = JSONObject().put("hex", FrameAnalyzer.hex(bytes)).put("wait", 1500)
+        if (d.transport == "net") port()?.let { args.put("port", it) }
+        console("write", args)
     }
 
     private fun addLine(s: String) {

@@ -2,6 +2,8 @@ package com.enzohenr.bridge.explore
 
 import com.enzohenr.bridge.App
 import com.enzohenr.bridge.DeviceKinds
+import com.enzohenr.bridge.NetGuard
+import com.enzohenr.bridge.guessVendor
 import org.json.JSONObject
 
 /**
@@ -34,8 +36,9 @@ object Probes {
         }
     }
 
-    private fun isAudio(s: Explorer.Session) =
-        DeviceKinds.isAudio(s.device.kind) || s.services.any { it in setOf("110b", "111e", "1108") }
+    /** Perfil de audio Bluetooth (parlantes, audífonos, manos libres conectados al celular). */
+    private fun isAudio(s: Explorer.Session) = s.device.transport != "net" &&
+        (DeviceKinds.isAudio(s.device.kind) || s.services.any { it in setOf("110b", "111e", "1108") })
 
     private fun ascii(b: ByteArray) = String(b.map { if (it in 32..126) it.toInt().toChar() else '.' }.toCharArray())
 
@@ -49,10 +52,19 @@ object Probes {
             val info = r.data as? JSONObject ?: return no("sin datos")
             s.info = info
             val kind = info.optString("tipo_aparato")
-            if (s.device.kind.isBlank() && kind.isNotBlank()) App.devices.setInfo(s.device.id, kind = kind)
+            if ((s.device.kind.isBlank() || s.device.kind == DeviceKinds.DESCONOCIDO) && kind.isNotBlank()) {
+                App.devices.setInfo(s.device.id, kind = kind)
+            }
+            // Fabricante y modelo que el aparato declara (p. ej. su descripción UPnP) reemplazan los adivinados del nombre
+            val d = App.devices.get(s.device.id) ?: s.device
+            val vendor = info.optString("fabricante")
+            val model = info.optString("modelo")
+            if (vendor.isNotBlank() && (d.vendor.isBlank() || d.vendor == guessVendor(d.name))) App.devices.setInfo(d.id, vendor = vendor)
+            if (model.isNotBlank() && (d.model.isBlank() || d.model == d.name)) App.devices.setInfo(d.id, model = model)
             val bat = info.opt("bateria")
             return ok(
                 "tipo: ${kind.ifBlank { "?" }} · servicios: ${s.services.joinToString()}" +
+                    (if (vendor.isNotBlank() || model.isNotBlank()) " · $vendor $model".trimEnd() else "") +
                     (if (bat is Int) " · batería $bat %" else "")
             )
         }
@@ -252,6 +264,62 @@ object Probes {
         }
     }
 
+    // ================= Red (aparatos del Wi-Fi) =================
+    // Todo nivel 0: solo se conecta y lee, no envía nada propio.
+
+    private fun isNet(s: Explorer.Session) = s.device.transport == "net"
+
+    private val puertos = object : Probe("red.puertos", "Puertos abiertos (lista corta)", "red", 0, false) {
+        override fun applies(s: Explorer.Session) = isNet(s) && s.supports("ports")
+        override fun run(s: Explorer.Session): Result {
+            val r = s.exec("ports", JSONObject(), "puertos comunes")
+            if (!r.ok) return no(r.msg ?: "")
+            val arr = (r.data as? JSONObject)?.optJSONArray("abiertos") ?: return no("sin datos")
+            s.openPorts = (0 until arr.length()).map { arr.getJSONObject(it).optInt("puerto") }
+            if (s.openPorts.isEmpty()) return no("ninguno de los ${NetGuard.COMMON_PORTS.size} puertos comunes está abierto")
+            return ok(s.openPorts.joinToString(", ") { p -> NetGuard.portName(p).let { n -> if (n.isBlank()) "$p" else "$p ($n)" } })
+        }
+    }
+
+    private val paginas = object : Probe("red.paginas", "Páginas web del aparato (solo leer)", "red", 0, false) {
+        private fun web(s: Explorer.Session) = s.openPorts.filter { it in NetGuard.HTTP_PORTS || it in NetGuard.HTTPS_PORTS }
+        override fun applies(s: Explorer.Session) = isNet(s) && s.supports("get") && web(s).isNotEmpty()
+        override fun run(s: Explorer.Session): Result {
+            val lines = ArrayList<String>()
+            for (p in web(s).take(6)) {
+                val r = s.exec("get", JSONObject().put("port", p).put("path", "/"), "página principal del puerto $p")
+                val d = r.data as? JSONObject
+                lines += "$p → " + when {
+                    d == null || d.has("error") -> "sin respuesta (${r.msg ?: d?.optString("error")})"
+                    else -> "HTTP ${d.optInt("status")}" +
+                        d.optJSONObject("encabezados")?.optString("Server")?.takeIf { it.isNotBlank() }?.let { " · servidor $it" }.orEmpty() +
+                        d.optString("titulo").takeIf { it.isNotBlank() }?.let { " · \"$it\"" }.orEmpty() +
+                        " · ${d.optInt("bytes")} bytes"
+                }
+                s.ex.sleep(500)
+            }
+            return ok(lines.joinToString(" · "))
+        }
+    }
+
+    private val saludoRed = object : Probe("red.saludo", "Lo que manda al conectarse (puertos sin web)", "red", 0, false) {
+        private fun raw(s: Explorer.Session) = s.openPorts.filter { it !in NetGuard.HTTP_PORTS && it !in NetGuard.HTTPS_PORTS }
+        override fun applies(s: Explorer.Session) = isNet(s) && s.supports("open") && raw(s).isNotEmpty()
+        override fun run(s: Explorer.Session): Result {
+            val lines = ArrayList<String>()
+            for (p in raw(s).take(6)) {
+                val o = s.exec("open", JSONObject().put("port", p), "conectarse al puerto $p")
+                if (!o.ok) { lines += "$p → no se pudo conectar"; continue }
+                val r = s.exec("read", JSONObject().put("ms", 2500), "escuchar el puerto $p")
+                s.exec("close", JSONObject(), "cerrar el puerto $p")
+                val rx = (r.data as? JSONObject)?.optString("rx").orEmpty()
+                lines += "$p → " + if (rx.isBlank() || rx == "(sin datos)") "no mandó nada" else rx.lineSequence().take(3).joinToString(" / ").take(300)
+                s.ex.sleep(500)
+            }
+            return ok(lines.joinToString(" · "))
+        }
+    }
+
     /** Orden de ejecución: primero lo que no envía nada, luego lo estándar, al final lo de más riesgo. */
-    val all: List<Probe> = listOf(ficha, bateria, abrir, escuchar, tono, botonesAudio, botones, volumen, at, ecoTipos, barrido)
+    val all: List<Probe> = listOf(ficha, puertos, paginas, saludoRed, bateria, abrir, escuchar, tono, botonesAudio, botones, volumen, at, ecoTipos, barrido)
 }

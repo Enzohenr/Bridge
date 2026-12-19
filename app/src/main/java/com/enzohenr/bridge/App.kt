@@ -50,6 +50,7 @@ object App {
         val d = Dispatcher(devices, catalog)
         d.register(SysTransport({ statusProvider?.invoke() ?: JSONObject().put("puente", "apagado") }, d, devices, catalog))
         d.register(RfcommTransport(app) { id, e -> d.observe(id, e) })
+        d.register(NetTransport(app))
         dispatcher = d
     }
 

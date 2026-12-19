@@ -224,6 +224,8 @@ class Explorer(private val ctx: Context, private val out: Listener) {
         val frames = ArrayList<Pair<Long, ByteArray>>()
         var analysis: FrameAnalyzer.Result? = null
         var channelOpen = false
+        /** Puertos de red abiertos (perfil red). */
+        var openPorts: List<Int> = emptyList()
         var sends = 0
         /** Límite de envíos: 20 en niveles 1–2, 60 en el nivel 3 (barrido). */
         val maxSends: Int get() = if (level >= 3) 60 else 20
@@ -245,7 +247,7 @@ class Explorer(private val ctx: Context, private val out: Listener) {
         val services: Set<String>
             get() {
                 val arr = info?.optJSONArray("servicios") ?: return emptySet()
-                return (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("uuid") }
+                return (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { it.optString("uuid").ifEmpty { it.optString("servicio") } }?.ifEmpty { null } }
                     .map { if (it.startsWith("0000") && it.endsWith("-0000-1000-8000-00805f9b34fb")) it.substring(4, 8) else it }
                     .toSet()
             }

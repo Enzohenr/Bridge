@@ -8,7 +8,19 @@
 - Entorno de Claude: solo llega a GitHub y repositorios de paquetes (no ntfy, no Cloudflare, no Firebase).
 - Claude no puede crear repos ni tocar los secretos de Actions; Enzo hace esos pasos.
 
-## Versión actual: v0.4.1 (exploración genérica)
+## Versión actual: v0.5.0 (red local / Wi-Fi, etapa 6)
+Pedido de Enzo (19-12-2026): sumar el Wi-Fi para conectarse a su TV Sharp (sin actualizaciones disponibles) y ver qué se puede mejorar.
+- Transporte nuevo `net` (ver PROTOCOLO.md). El aparato es su IPv4 de la casa: `net:192.168.1.20`.
+- Buscar (`discover`): escucha mDNS y SSDP 4 s; lo encontrado queda Bloqueado. También desde la app: Aparatos → Buscar en el Wi-Fi.
+- Escuchar: ficha (anuncios + descripción UPnP), puertos comunes (lista de 32), páginas GET, conectarse a un puerto y oír.
+- Interactuar: enviar por TCP/UDP, peticiones HTTP con método y cuerpo. Consola manual con campo de puerto.
+- Explorar, perfil red (nivel 0): ficha, puertos, páginas, lo que manda al conectarse.
+- Resguardos: solo IPs privadas (nunca internet ni nombres), sin seguir redirecciones, nada con palabras de
+  actualizar/resetear/borrar (firmware, upgrade, factory, reset, update, ota, wipe…), tamaños máximos, pausas.
+- HTTPS acepta certificados propios solo dentro de la red local (las TV usan certificados autofirmados).
+- Pendiente: probar con la TV Sharp en el S24.
+
+### Antes: v0.4.1 (exploración genérica)
 v0.4.0: pestañas (Inicio · Aparatos · Explorar · Registro · Ajustes), lista compacta con Olvidar, buscar/emparejar,
 tipo de aparato (clase Bluetooth), fabricante/modelo/firmware editables; ajustes limpios (solo token + Avanzado).
 v0.4.1: Explorar + conocimiento por categoría (ver PROTOCOLO.md). Decisiones de Enzo: todo genérico y modular, nada

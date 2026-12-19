@@ -20,6 +20,9 @@ interface Transport {
 
     fun handle(cmd: Command): Reply
 
+    /** Motivo para rechazar una dirección de aparato antes de anotarla (p. ej. una IP de internet), o null. */
+    fun refuseDev(dev: String): String? = null
+
     /** Cierra todas las conexiones abiertas. */
     fun closeAll() {}
 }
@@ -51,6 +54,7 @@ class Dispatcher(private val devices: Devices, private val catalog: Catalog) {
         }
 
         val id = cmd.deviceId ?: return Reply(Reply.MAL_FORMADO, msg = "\"${cmd.op}\" necesita \"dev\" (el aparato)")
+        t.refuseDev(cmd.dev!!)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
         val device = devices.seen(id)
         val needed = if (cmd.op in t.listenOps) Level.ESCUCHAR else Level.INTERACTUAR
         if (device.level < needed) {

@@ -10,9 +10,11 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.enzohenr.bridge.App
 import com.enzohenr.bridge.BtLocal
+import com.enzohenr.bridge.Command
 import com.enzohenr.bridge.Device
 import com.enzohenr.bridge.EventLog
 import com.enzohenr.bridge.Level
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,11 +42,23 @@ class DevicesTab(private val ui: Ui) : Tab {
         },
     )
 
+    // ---------- Buscar en el Wi-Fi ----------
+    private var netBusy = false
+    private val netButton = ui.secondary("Buscar en el Wi-Fi") { netScan() }
+    private val netStatus = ui.hint("")
+    private val netCard = ui.card(
+        ui.title("Buscar en el Wi-Fi"),
+        ui.hint("Escucha lo que se anuncia en tu red (TV, parlantes, impresora, router). Solo escucha: no les envía nada. " +
+            "Los que aparecen quedan abajo como Bloqueado."),
+        netButton, netStatus,
+    )
+
     // ---------- Mis aparatos ----------
     private val list = ui.column()
 
     override val view: View = ui.column(
         scanCard,
+        netCard,
         ui.card(
             ui.title("Mis aparatos"),
             ui.hint("Toca un aparato para ver sus opciones. Todo aparato nuevo parte Bloqueado."),
@@ -104,6 +118,23 @@ class DevicesTab(private val ui: Ui) : Tab {
             }
             scanList.addView(ui.column(name, sub, action).apply { setPadding(0, ui.dp(10), 0, 0) })
         }
+    }
+
+    private fun netScan() {
+        if (netBusy) return
+        netBusy = true
+        netButton.isEnabled = false
+        netStatus.text = "Buscando en el Wi-Fi… (unos 5 s)"
+        Thread {
+            val r = App.dispatcher.execute(Command(0, 0, "net", "discover", null, JSONObject().put("ms", 5000), "búsqueda desde la app"))
+            ui.a.runOnUiThread {
+                netBusy = false
+                netButton.isEnabled = true
+                netStatus.text = if (r.ok) (r.msg ?: "Listo") else "No se pudo: ${r.msg}"
+                EventLog.add("info", "Búsqueda en el Wi-Fi: ${r.msg}")
+                refreshList()
+            }
+        }.start()
     }
 
     private fun signal(rssi: Int) = when {

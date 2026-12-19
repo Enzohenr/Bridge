@@ -19,6 +19,7 @@ Claude ──CMD──▶ issue de GitHub (buzón, repo PRIVADO) ◀──lee─
 - No se ejecutan comandos escritos antes de encender el puente.
 - Nada que escriba en un aparato pasa sin permiso dado **en el celular** (etapa 2 en adelante;
   hasta entonces toda escritura responde `BLOQUEADO`). Ningún comando puede cambiar permisos.
+- En la red, solo direcciones de la casa (nunca internet) y nada que hable de actualizar firmware o resetear.
 - Todo queda en el registro del celular (`files/registro/AAAA-MM-DD.jsonl`).
 - Sin tokens ni llaves en el código: el token se escribe en la app y se guarda cifrado;
   la llave de firma del APK vive en los secretos del repo (`BRIDGE_KEYSTORE_B64`, `BRIDGE_KEYSTORE_PASS`).
