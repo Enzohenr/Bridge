@@ -14,6 +14,8 @@ import com.enzohenr.bridge.Command
 import com.enzohenr.bridge.Device
 import com.enzohenr.bridge.EventLog
 import com.enzohenr.bridge.Level
+import com.enzohenr.bridge.SharpLe661u
+import com.enzohenr.bridge.looksLikeTv
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -338,7 +340,8 @@ class DevicesTab(
         val permission = ui.card(ui.row(ui.iconTile(Glyph.PERMISSION, 34, 19), permissionTitle, permissionBadge(d.level))).apply {
             background = ui.surface(ui.card)
         }
-        if (demo) return ui.column(permission, evidence,
+        val remote = remoteCard(d)
+        if (demo) return ui.column(remote, permission, evidence,
             ui.secondary("Explorar registro") { ui.toast("Vista de ejemplo. No se conecta al aparato.") }
                 .apply { layoutParams = LinearLayout.LayoutParams(-2, -2) },
         )
@@ -363,6 +366,7 @@ class DevicesTab(
             ui.secondary("Guardar identificación") {
                 App.devices.setInfo(d.id, vendor.text.toString(), model.text.toString(), fw.text.toString())
                 ui.toast("Guardado")
+                refreshList()
             },
         )
         val actions = ui.column(
@@ -373,7 +377,7 @@ class DevicesTab(
         permission.addView(ui.fold("Cambiar permiso", levels))
         permission.addView(levels)
         val advanced = ui.column(ui.hint(d.id), actions, info).apply { visibility = View.GONE }
-        return ui.column(permission, evidence,
+        return ui.column(remote, permission, evidence,
             ui.primary("Explorar registro") { showCatalog(d) }.apply {
                 isAllCaps = false
                 compoundDrawablePadding = ui.dp(7)
@@ -382,6 +386,51 @@ class DevicesTab(
             },
             ui.card(ui.fold("Avanzado", advanced), advanced).apply { background = ui.surface(ui.card) },
         )
+    }
+
+    private fun remoteCard(d: Device): View {
+        val profile = if (demo && d.id == "net:demo-sharp") SharpLe661u else if (demo) null else App.tvRemote.profile(d)
+        if (profile == null && !looksLikeTv(d)) return View(ui.a).apply { visibility = View.GONE }
+        val hint = when {
+            d.transport != "net" -> "Este mando funciona por Wi-Fi. Busca la ficha Wi-Fi de tu TV."
+            profile == null -> "Elige un perfil que coincida con tu TV. No necesitas escribir el modelo."
+            demo -> "Prueba el diseño sin conectarte al aparato."
+            d.level != Level.INTERACTUAR -> "Activa Interactuar en Permiso para usar las teclas."
+            else -> profile.brand + " · " + profile.family + " · por Wi-Fi"
+        }
+        val card = ui.card(ui.title("Control remoto"), ui.hint(hint))
+        if (profile != null || (d.transport == "net" && !demo)) {
+            card.addView(ui.secondary(if (profile != null) "Abrir control" else "Elegir perfil") {
+                if (profile != null) TvRemoteDialog(ui, d, profile, demo).show()
+                else chooseTvProfile(d)
+            }.apply {
+                isAllCaps = false
+                minHeight = ui.dp(48)
+                minimumHeight = ui.dp(48)
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
+            })
+        }
+        return card
+    }
+
+    private fun chooseTvProfile(d: Device) {
+        val profiles = App.tvRemote.profiles()
+        val choices = (profiles.map { "${it.brand} · ${it.family} (${it.modelLabel})" } + "Mi modelo no aparece").toTypedArray()
+        AlertDialog.Builder(ui.a).setTitle("Elige el perfil de tu TV")
+            .setItems(choices) { _, index ->
+                val profile = profiles.getOrNull(index)
+                if (profile == null) {
+                    ui.toast("Todavía no hay control compatible para este modelo.")
+                } else {
+                    AlertDialog.Builder(ui.a).setTitle("¿Es tu ${profile.brand} ${profile.modelLabel}?")
+                        .setMessage("Se guardará este modelo en «${d.displayName}». No se enviará ninguna orden ni cambiará su permiso.")
+                        .setNegativeButton("Cancelar", null)
+                        .setPositiveButton("Guardar perfil") { _, _ ->
+                            App.devices.setInfo(d.id, vendor = profile.brand, model = profile.modelLabel)
+                            refreshList()
+                        }.show()
+                }
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun rename(d: Device) {

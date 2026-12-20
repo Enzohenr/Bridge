@@ -31,3 +31,7 @@ Claude ──CMD──▶ issue de GitHub (buzón: repo PRIVADO aparte) ◀─�
 
 Token *fine-grained*, solo para el repo del buzón (`Enzohenr/bridge-buzon`), con permiso **Issues: Read and write**
 (Metadata: read se agrega solo). Se pega en la app → Guardar.
+
+### Control remoto de TV (0.7.0)
+
+Disponible en **Aparatos → ficha de la TV → Control remoto**. Primer perfil probado: Sharp AQUOS LC-80LE661U. La demo no se conecta a la red. Consulta [los controles y límites](docs/CONTROL_TV.md).

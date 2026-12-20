@@ -1,0 +1,19 @@
+# Control remoto de TV
+Aparatos → ficha de la TV → Control remoto. Conecta el teléfono a la misma red y habilita «Interactuar» en esa ficha. Si aparece como TV pero Bridge no reconoce el modelo, toca **Elegir perfil** y confirma el modelo en el selector. Se guarda en la ficha de ese aparato, sin editar permisos, enviar órdenes ni alterar otros equipos. Si eliges el perfil equivocado puedes corregir el modelo en Avanzado → Identificación. El alias solo cambia el nombre mostrado. La vista de ejemplo permite revisar el mando sin conectarse.
+
+## Perfiles disponibles
+- **Sharp AQUOS LC-80LE661U**: encender, apagar (reposo), volumen +/−, silenciar/restaurar, menú, arriba, abajo, izquierda, derecha, OK y atrás. El botón **Fuente** usa la tecla INPUT documentada; abre el selector nativo para navegar con flechas/OK sin adivinar los nombres de HDMI ni enviar una selección automática. Las demás órdenes se comprobaron en el equipo de Enzo, sin Roku. Fuente queda pendiente de prueba presencial. El encendido por Wi-Fi depende de que la TV lo tenga habilitado; Bridge no cambia esa configuración. [Manual del modelo (encendido/reposo)](https://business.sharpusa.com/Portals/0/downloads/Manuals/LC_80LE661U_Manual.pdf#page=80) · [Tabla del mando](https://business.sharpusa.com/Portals/0/downloads/Manuals/LC_80LE661U_70LE661U_60LE661U_Operation_Manual.pdf#page=84).
+- Otros modelos: sin órdenes hasta que haya evidencia de compatibilidad. Las fichas clasificadas como TV muestran la sección aunque todavía no haya perfil compatible. El perfil se reconoce por modelo/transporte o se elige explícitamente; no se prueban comandos por marca, nombre genérico ni alias. Solo se envía al tocar una tecla compatible y con permiso «Interactuar».
+
+Para agregar otro: declarar marca, modelo(s) comprobados y botones semánticos en un `TvProfile`; añadir un `TvBinding` en App con su transporte propio y pruebas del mapeo y permisos. No es necesario cambiar la pantalla ni permitir órdenes arbitrarias. El mando local no usa GitHub y no agrega operaciones al buzón.
+
+QA: `gradle testDebugUnitTest`. En el celular, abrir la demo y revisar el layout con distintas paletas; elegir una TV sin perfil y verificar que no existe ninguna acción de red; probar el permiso «Escuchar» antes de «Interactuar». Cualquier prueba nueva con una TV real se hace por separado, con autorización.
+
+Prueba presencial 2026-12-20: la Sharp confirmó por transporte y Enzo vio las cuatro flechas y OK funcionando (sin modificar ajustes). La prueba de las teclas precede a esta actualización de la interfaz; no equivale a probar la APK actualizada en un teléfono.
+
+El mando usa una cruceta compacta con OK al centro, encendido/Fuente/reposo arriba y volumen/silencio abajo. La revisión 2 de la APK de prueba instala encima de «Bridge · Prueba mando» con el mismo ID y certificado; no toca Bridge oficial ni recupera la configuración de otras APK.
+
+Prueba visual v3: panel oscuro con la paleta activa de Bridge, cruceta en un aro, Fuente arriba y balancín de volumen abajo. Se conservan los controles de energía explícitos de v2: todavía no hay evidencia de que una tecla única despierte esta Sharp de forma fiable cuando su Wi-Fi deja de responder en reposo. No hay sondeo de energía ni órdenes nuevas, y el mando no ejecuta nada al abrir. Verificar la apariencia y los controles usando primero la demo (sin red), antes de repetir una prueba con la TV.
+
+## Bridge 0.7.0
+La versión oficial mantiene el ID de instalación y las seis paletas. El mando de TV entra por **Aparatos → ficha de la TV → Control remoto**. Requiere selección de perfil cuando no se reconoce el modelo y «Interactuar» para pulsar teclas. Apagar y Encender siguen separados; el encendido por red no está garantizado tras reposo prolongado. No incluye consultas de firmware ni extracción. La edición de prueba conserva una instalación distinta.

@@ -20,6 +20,9 @@ object App {
         private set
     lateinit var dispatcher: Dispatcher
         private set
+    internal lateinit var tvRemote: TvRemote
+        private set
+    private lateinit var sharpTvLan: SharpTvLan
     lateinit var reports: File
         private set
     /** Contexto de la aplicación (no de una pantalla). */
@@ -52,13 +55,17 @@ object App {
         d.register(RfcommTransport(app) { id, e -> d.observe(id, e) })
         d.register(NetTransport(app))
         dispatcher = d
+        sharpTvLan = SharpTvLan(app)
+        tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, sharpTvLan::send)))
     }
 
     /** Detiene cualquier exploración y cierra todas las conexiones. */
     fun cutAll(): Int {
         explorer?.stop()
+        val changed = devices.downgradeAll()
+        sharpTvLan.cancel()
         dispatcher.closeAll()
-        return devices.downgradeAll()
+        return changed
     }
 
     /** Si la app se cae, guarda el motivo (se lee con "sys crash" o en el Registro al volver a abrir). */
