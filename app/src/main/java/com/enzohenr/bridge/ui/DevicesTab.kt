@@ -70,14 +70,16 @@ class DevicesTab(
 
     private val filters = ui.row()
     private val heading = ui.row(
-        ui.text(26f, bold = true, s = "Aparatos").apply {
+        ui.text(29f, bold = true, s = "Aparatos").apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         },
         ui.primary("Buscar") { chooseSearch() }.apply {
             isAllCaps = false
+            compoundDrawablePadding = ui.dp(6)
+            setCompoundDrawablesWithIntrinsicBounds(ui.icon(Glyph.SEARCH, ui.bg, 18), null, null, null)
             layoutParams = LinearLayout.LayoutParams(-2, -2)
         },
-    )
+    ).apply { setPadding(0, ui.dp(3), 0, ui.dp(8)) }
     private val detailPage = ui.column()
     private val existingTools = ui.link("Herramientas existentes", openExplore)
     private val browse = ui.column(heading, filters, scanCard, netCard, list, existingTools)
@@ -235,15 +237,19 @@ class DevicesTab(
         netCard.visibility = if (!demo && showScan == "Wi-Fi") View.VISIBLE else View.GONE
         if (active != null) {
             detailPage.addView(ui.secondary("‹  Aparatos") { back() }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) })
-            detailPage.addView(ui.card(
+            val headerInfo = ui.column(
                 ui.text(23f, bold = true, s = displayName(active)),
                 ui.hint(status(active, connected[active.id] == true)),
-                ui.secondary("Renombrar") { rename(active) }.apply {
-                    layoutParams = LinearLayout.LayoutParams(-2, -2)
-                    minHeight = ui.dp(48)
-                    minimumHeight = ui.dp(48)
-                },
-            ))
+            ).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+            val renameButton = ui.secondary("Renombrar") { rename(active) }.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(8) }
+                minHeight = ui.dp(48)
+                minimumHeight = ui.dp(48)
+            }
+            detailPage.addView(ui.card(ui.row(ui.iconTile(glyphFor(active), 62, 34), headerInfo), renameButton).apply {
+                background = ui.surface(ui.mintSurface)
+                (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(8)
+            })
             detailPage.addView(detail(active))
             return
         }
@@ -265,16 +271,34 @@ class DevicesTab(
         Level.INTERACTUAR -> ui.amber
     }
 
+    private fun glyphFor(d: Device) = when {
+        listOf("tele", "tv", "sharp").any { d.displayName.contains(it, ignoreCase = true) } -> Glyph.SCREEN
+        listOf("audio", "parlante", "spotify").any { d.kind.contains(it, true) || d.displayName.contains(it, true) } -> Glyph.AUDIO
+        else -> Glyph.PLAYER
+    }
+
+    private fun permissionBadge(level: Level) = ui.text(12f, levelColor(level), bold = true, s = level.label).apply {
+        background = ui.filled(when (level) {
+            Level.ESCUCHAR -> ui.mintSurface
+            Level.INTERACTUAR -> ui.amberSurface
+            Level.BLOQUEADO -> ui.fieldColor
+        }, 15)
+        setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
+    }
+
     private fun item(d: Device, isConnected: Boolean): View {
-        val name = ui.text(17f, bold = true, s = displayName(d))
-        val sub = ui.hint(status(d, isConnected))
-        val label = ui.text(12f, levelColor(d.level), bold = true, s = d.level.label).apply {
-            background = ui.filled(ui.fieldColor, 12)
-            setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(5))
+        val summary = ui.column(
+            ui.text(17f, bold = true, s = displayName(d)),
+            ui.hint(status(d, isConnected)),
+        ).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(6) } }
+        val chevron = android.widget.ImageView(ui.a).apply {
+            setImageDrawable(ui.icon(Glyph.CHEVRON, ui.grey, 16))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = LinearLayout.LayoutParams(ui.dp(16), ui.dp(20)).apply { marginStart = ui.dp(6) }
         }
-        val summary = ui.column(name, sub).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        return ui.card(ui.row(summary, label, ui.text(20f, ui.grey, s = "  ›"))).apply {
-            minimumHeight = ui.dp(64)
+        return ui.card(ui.row(ui.iconTile(glyphFor(d)), summary, permissionBadge(d.level), chevron)).apply {
+            background = ui.surface(ui.card)
+            minimumHeight = ui.dp(76)
             isFocusable = true
             setOnClickListener {
                 selected = d.id
@@ -298,14 +322,22 @@ class DevicesTab(
         ) else if (demo) emptyList() else DeviceEvidence.summarize(
             runCatching { App.catalog.entries(d.id, 60) }.getOrDefault(emptyList()),
         )
-        val evidence = ui.card(ui.title("Lo que ya sabemos")).apply {
+        val evidence = ui.card(ui.text(19f, bold = true, s = "Lo que ya sabemos")).apply {
+            background = ui.surface(ui.card)
             if (findings.isEmpty()) addView(ui.hint("Todavía no hay resultados confirmados para mostrar."))
             findings.forEach { finding ->
-                addView(ui.column(ui.text(15f, bold = true, s = finding.label), ui.hint(finding.state))
-                    .apply { setPadding(0, ui.dp(8), 0, ui.dp(4)) })
+                addView(ui.row(
+                    ui.iconTile(Glyph.CHECK, 34, 18),
+                    ui.column(ui.text(15f, bold = true, s = finding.label), ui.hint(finding.state)),
+                ).apply { setPadding(0, ui.dp(9), 0, ui.dp(5)) })
             }
         }
-        val permission = ui.card(ui.title("Permiso"), ui.text(16f, levelColor(d.level), s = d.level.label))
+        val permissionTitle = ui.text(16f, bold = true, s = "Permiso").apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val permission = ui.card(ui.row(ui.iconTile(Glyph.PERMISSION, 34, 19), permissionTitle, permissionBadge(d.level))).apply {
+            background = ui.surface(ui.card)
+        }
         if (demo) return ui.column(permission, evidence,
             ui.secondary("Explorar registro") { ui.toast("Vista de ejemplo. No se conecta al aparato.") }
                 .apply { layoutParams = LinearLayout.LayoutParams(-2, -2) },
@@ -342,8 +374,13 @@ class DevicesTab(
         permission.addView(levels)
         val advanced = ui.column(ui.hint(d.id), actions, info).apply { visibility = View.GONE }
         return ui.column(permission, evidence,
-            ui.secondary("Explorar registro") { showCatalog(d) }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) },
-            ui.card(ui.fold("Avanzado", advanced), advanced),
+            ui.primary("Explorar registro") { showCatalog(d) }.apply {
+                isAllCaps = false
+                compoundDrawablePadding = ui.dp(7)
+                setCompoundDrawablesWithIntrinsicBounds(ui.icon(Glyph.SEARCH, ui.bg, 18), null, null, null)
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = ui.dp(10) }
+            },
+            ui.card(ui.fold("Avanzado", advanced), advanced).apply { background = ui.surface(ui.card) },
         )
     }
 

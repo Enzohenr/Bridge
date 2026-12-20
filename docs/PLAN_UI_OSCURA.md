@@ -66,3 +66,11 @@ living»). Se conserva al cerrar y volver a buscar. **Restaurar nombre** borra e
 alias y vuelve a mostrar el último nombre detectado. No cambia el ID, el nombre
 anunciado, el modelo, el permiso ni el buzón. Los alias de la vista de ejemplo
 son solo de memoria. Verificar edición, reinicio, redetección y restauración.
+
+## Iteración visual posterior al primer APK
+
+La lista incorpora iconos por tipo, tarjetas con borde y distintivos de permiso.
+La ficha tiene cabecera visual propia, permiso separado, resultados legibles y
+acciones compactas. En la navegación inferior, iconos con rótulos y selección
+menta tenue. Conservar tema oscuro y el acceso a «Renombrar». Comparar las
+pantallas del APK real con la composición aprobada antes de publicar.

@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -35,6 +36,25 @@ class Ui(val a: Activity) {
     val grey = Color.parseColor("#AEBCC1")
     val red = Color.parseColor("#FF9695")
     val green = Color.parseColor("#77E0BE")
+    val mintSurface = Color.parseColor("#17332F")
+    val amberSurface = Color.parseColor("#362B1C")
+    val edge = Color.parseColor("#354347")
+
+    internal fun icon(glyph: Glyph, color: Int = accent, size: Int = 22) = BridgeIcon(glyph, color, dp(size))
+
+    internal fun iconTile(glyph: Glyph, size: Int = 46, iconSize: Int = 24) = ImageView(a).apply {
+        background = filled(mintSurface, 12)
+        setImageDrawable(icon(glyph, size = iconSize))
+        scaleType = ImageView.ScaleType.CENTER
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { marginEnd = dp(12) }
+    }
+
+    fun surface(color: Int, border: Int = edge, radius: Int = 16) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), border)
+    }
 
     fun dp(n: Int) = (n * a.resources.displayMetrics.density).toInt()
 

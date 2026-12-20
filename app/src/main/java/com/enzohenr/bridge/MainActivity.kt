@@ -15,6 +15,7 @@ import android.widget.TextView
 import com.enzohenr.bridge.ui.DevicesTab
 import com.enzohenr.bridge.ui.ExploreTab
 import com.enzohenr.bridge.ui.HomeTab
+import com.enzohenr.bridge.ui.Glyph
 import com.enzohenr.bridge.ui.LogTab
 import com.enzohenr.bridge.ui.SettingsTab
 import com.enzohenr.bridge.ui.Tab
@@ -68,11 +69,18 @@ class MainActivity : Activity() {
             minHeight = ui.dp(48)
             minimumHeight = ui.dp(48)
         }
-        val caption = ui.column(ui.text(23f, ui.accent, bold = true, s = "Bridge"), bridgeStatus).apply {
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val brand = ui.row(
+            ui.iconTile(Glyph.BRIDGE, 38, 23),
+            ui.text(26f, ui.white, bold = true, s = "Bridge"),
+        ).apply { setPadding(0, 0, 0, ui.dp(8)) }
+        bridgeStatus.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val livePanel = ui.row(bridgeStatus, stopButton).apply {
+            background = ui.surface(ui.mintSurface)
+            setPadding(ui.dp(12), ui.dp(2), ui.dp(6), ui.dp(2))
+            minimumHeight = ui.dp(50)
         }
-        val header = ui.row(caption, stopButton).apply {
-            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
+        val header = ui.column(brand, livePanel).apply {
+            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(12))
         }
         val bar = ui.row().apply {
             setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
@@ -138,8 +146,17 @@ class MainActivity : Activity() {
         tabButtons.forEach { (j, b) ->
             val on = j == i || (i == EXPLORE && j == DEVICES)
             b.isSelected = on
-            b.setTextColor(if (on) ui.bg else ui.grey)
-            b.background = if (on) ui.filled(ui.accent, 18) else null
+            val color = if (on) ui.accent else ui.grey
+            val glyph = when (j) {
+                HOME -> Glyph.HOME
+                DEVICES -> Glyph.SCREEN
+                LOG -> Glyph.LOG
+                else -> Glyph.SETTINGS
+            }
+            b.setTextColor(color)
+            b.compoundDrawablePadding = ui.dp(4)
+            b.setCompoundDrawablesWithIntrinsicBounds(null, ui.icon(glyph, color, 21), null, null)
+            b.background = if (on) ui.filled(ui.mintSurface, 14) else null
         }
         scroll.scrollTo(0, 0)
         tabs[i].onShow()
