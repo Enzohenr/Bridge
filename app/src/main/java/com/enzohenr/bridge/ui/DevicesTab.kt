@@ -23,7 +23,7 @@ import java.util.Locale
  * Aparatos: buscar cercanos / emparejar, y la lista de aparatos conocidos.
  * La lista es compacta: solo el aparato elegido muestra sus opciones.
  */
-class DevicesTab(private val ui: Ui) : Tab {
+class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab {
     override val title = "Aparatos"
 
     private var selected: String? = null
@@ -63,6 +63,7 @@ class DevicesTab(private val ui: Ui) : Tab {
             ui.title("Mis aparatos"),
             ui.hint("Toca un aparato para ver sus opciones. Todo aparato nuevo parte Bloqueado."),
             list,
+            ui.link("Explorar un aparato", openExplore),
         ),
     )
 

@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -26,9 +25,21 @@ class MainActivity : Activity() {
     private lateinit var ui: Ui
     private lateinit var settings: Settings
     private lateinit var tabs: List<Tab>
-    private val tabButtons = ArrayList<TextView>()
+    private val tabButtons = LinkedHashMap<Int, TextView>()
+    private lateinit var bridgeStatus: TextView
+    private lateinit var stopButton: View
+    private lateinit var home: HomeTab
+
+    private companion object {
+        const val HOME = 0
+        const val DEVICES = 1
+        const val EXPLORE = 2
+        const val LOG = 3
+        const val SETTINGS = 4
+    }
     private lateinit var content: FrameLayout
     private lateinit var scroll: ScrollView
+    private lateinit var subpageBack: View
     private var current = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,49 +50,63 @@ class MainActivity : Activity() {
         // El puente solo se enciende con el botón: si el servicio no corre (tras actualizar o reiniciar), queda apagado.
         if (settings.on && !BridgeService.running) settings.on = false
 
+        home = HomeTab(ui, settings) { select(SETTINGS) }
         tabs = listOf(
-            HomeTab(ui, settings) { select(4) },
-            DevicesTab(ui),
-            ExploreTab(ui) { if (current != 2) select(2) else scroll.smoothScrollTo(0, 0) },
+            home,
+            DevicesTab(ui) { select(EXPLORE) },
+            ExploreTab(ui) { if (current != EXPLORE) select(EXPLORE) else scroll.smoothScrollTo(0, 0) },
             LogTab(ui),
             SettingsTab(ui, settings),
         )
 
-        val header = ui.column(
-            ui.text(26f, ui.accent, bold = true, s = "BRIDGE"),
-            ui.text(13f, ui.grey, s = "Puente Claude ↔ aparatos · v${version()}"),
-        ).apply { setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(8)) }
-
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(8))
+        bridgeStatus = ui.hint("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        stopButton = ui.outline("Cortar todo", ui.red) {
+            home.cutAll()
+            updateBridgeStatus()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(-2, -2)
+            minHeight = ui.dp(48)
+            minimumHeight = ui.dp(48)
         }
-        tabs.forEachIndexed { i, t ->
-            val b = ui.text(15f, ui.grey, bold = true, s = t.title).apply {
+        val caption = ui.column(ui.text(23f, ui.accent, bold = true, s = "Bridge"), bridgeStatus).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val header = ui.row(caption, stopButton).apply {
+            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
+        }
+        val bar = ui.row().apply {
+            setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6))
+            setBackgroundColor(ui.card)
+        }
+        for (i in listOf(HOME, DEVICES, LOG, SETTINGS)) {
+            val b = ui.text(12f, ui.grey, bold = true, s = tabs[i].title).apply {
                 gravity = Gravity.CENTER
-                setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8))
+                minHeight = ui.dp(52)
+                setPadding(ui.dp(2), ui.dp(4), ui.dp(2), ui.dp(4))
+                isFocusable = true
                 setOnClickListener { select(i) }
             }
-            tabButtons += b
-            bar.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = ui.dp(6)
-            })
+            tabButtons[i] = b
+            bar.addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = ui.dp(2) })
         }
 
-        content = FrameLayout(this).apply { setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(32)) }
-        scroll = ScrollView(this).apply { addView(content) }
-
-        val root = ui.column(
-            header,
-            HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
-            scroll,
-        ).apply {
+        content = FrameLayout(this).apply { setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(24)) }
+        scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+            addView(content)
+        }
+        val backFromExplore = ui.secondary("Volver a Aparatos") { select(DEVICES) }.apply {
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = ui.dp(16) }
+            visibility = View.GONE
+        }
+        subpageBack = backFromExplore
+        val root = ui.column(header, backFromExplore, scroll, bar).apply {
             setBackgroundColor(ui.bg)
-            // Android 15+ dibuja bajo las barras del sistema: se deja el espacio justo arriba y abajo
+            // Respeta las barras de Android también con navegación por gestos.
             setOnApplyWindowInsetsListener { v, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
-                    val b = insets.getInsets(WindowInsets.Type.systemBars())
-                    v.setPadding(0, b.top, 0, b.bottom)
+                    val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    v.setPadding(b.left, b.top, b.right, b.bottom)
                 } else {
                     @Suppress("DEPRECATION")
                     v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
@@ -90,7 +115,7 @@ class MainActivity : Activity() {
             }
         }
         setContentView(root)
-        select(if (settings.hasToken) 0 else 4)
+        select(if (settings.hasToken) HOME else SETTINGS)
 
         // Permisos de Android: notificaciones y "Dispositivos cercanos" (Bluetooth)
         val wanted = ArrayList<String>()
@@ -109,22 +134,37 @@ class MainActivity : Activity() {
         content.removeAllViews()
         (tabs[i].view.parent as? android.view.ViewGroup)?.removeView(tabs[i].view)
         content.addView(tabs[i].view)
-        tabButtons.forEachIndexed { j, b ->
-            val on = j == i
+        subpageBack.visibility = if (i == EXPLORE) View.VISIBLE else View.GONE
+        tabButtons.forEach { (j, b) ->
+            val on = j == i || (i == EXPLORE && j == DEVICES)
+            b.isSelected = on
             b.setTextColor(if (on) ui.bg else ui.grey)
             b.background = if (on) ui.filled(ui.accent, 18) else null
         }
         scroll.scrollTo(0, 0)
         tabs[i].onShow()
         tabs[i].refresh()
+        updateBridgeStatus()
+    }
+
+    private fun updateBridgeStatus() {
+        bridgeStatus.text = if (settings.on) "● Puente activo" else "○ Puente apagado"
+        bridgeStatus.setTextColor(if (settings.on) ui.accent else ui.grey)
+        stopButton.visibility = if (settings.on || App.devices.all().any { it.level == Level.INTERACTUAR }) View.VISIBLE else View.GONE
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (current == EXPLORE) select(DEVICES) else super.onBackPressed()
     }
 
     override fun onResume() {
         super.onResume()
         // El registro cambia seguido: solo redibuja las pestañas que lo muestran
-        EventLog.listener = { runOnUiThread { val t = tabs[current]; if (t is HomeTab || t is LogTab) t.refresh() } }
-        App.devices.listener = { runOnUiThread { tabs[current].refresh() } }
+        EventLog.listener = { runOnUiThread { val t = tabs[current]; if (t is HomeTab || t is LogTab) t.refresh(); updateBridgeStatus() } }
+        App.devices.listener = { runOnUiThread { tabs[current].refresh(); updateBridgeStatus() } }
         tabs[current].refresh()
+        updateBridgeStatus()
     }
 
     override fun onPause() {
@@ -139,5 +179,4 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun version(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
 }

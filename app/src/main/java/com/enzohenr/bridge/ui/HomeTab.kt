@@ -14,12 +14,11 @@ class HomeTab(private val ui: Ui, private val settings: Settings, private val op
     private val status = ui.text(24f, bold = true)
     private val detail = ui.text(14f, ui.grey).apply { setPadding(0, ui.dp(2), 0, ui.dp(4)) }
     private val main = ui.primary("") { toggle() }
-    private val cut = ui.outline("Cortar todo", ui.red) { cutAll() }
     private val summary = ui.text(14f, ui.grey)
     private val warnings = ui.text(14f, ui.amber)
 
     override val view: View = ui.column(
-        ui.card(status, detail, main, cut),
+        ui.card(status, detail, main),
         ui.card(ui.title("Resumen"), summary, warnings),
     )
 
@@ -39,7 +38,7 @@ class HomeTab(private val ui: Ui, private val settings: Settings, private val op
         refresh()
     }
 
-    private fun cutAll() {
+    fun cutAll() {
         val n = App.cutAll()
         settings.on = false
         BridgeService.stop(ui.a)
@@ -58,7 +57,6 @@ class HomeTab(private val ui: Ui, private val settings: Settings, private val op
         val all = App.devices.all()
         val inter = all.count { it.level == Level.INTERACTUAR }
         val listen = all.count { it.level == Level.ESCUCHAR }
-        cut.visibility = if (on || inter > 0) View.VISIBLE else View.GONE
         summary.text = "Aparatos conocidos: ${all.size}\nEn Escuchar: $listen · En Interactuar: $inter"
         val w = ArrayList<String>()
         if (!settings.hasToken) w += "Falta el token de GitHub (Ajustes)."

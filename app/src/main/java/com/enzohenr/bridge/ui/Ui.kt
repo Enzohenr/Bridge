@@ -26,15 +26,15 @@ interface Tab {
 
 /** Piezas de interfaz comunes (mismo estilo que NavBie: tarjetas oscuras, acento verde agua). */
 class Ui(val a: Activity) {
-    val bg = Color.parseColor("#0B1E2D")
-    val card = Color.parseColor("#13293B")
-    val fieldColor = Color.parseColor("#1C3549")
-    val accent = Color.parseColor("#2EC4B6")
-    val amber = Color.parseColor("#F5A524")
+    val bg = Color.parseColor("#101518")
+    val card = Color.parseColor("#192226")
+    val fieldColor = Color.parseColor("#263338")
+    val accent = Color.parseColor("#77E0BE")
+    val amber = Color.parseColor("#FFCB78")
     val white = Color.WHITE
-    val grey = Color.parseColor("#8FA3B5")
-    val red = Color.parseColor("#E5484D")
-    val green = Color.parseColor("#46A758")
+    val grey = Color.parseColor("#AEBCC1")
+    val red = Color.parseColor("#FF9695")
+    val green = Color.parseColor("#77E0BE")
 
     fun dp(n: Int) = (n * a.resources.displayMetrics.density).toInt()
 

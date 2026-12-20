@@ -33,3 +33,10 @@ Rojo para detener el puente. Botones compactos, con objetivos táctiles de al me
 4. La parada invoca la misma lógica actual y no depende de la pantalla seleccionada.
 5. No se exponen identificadores de red ni datos personales en el APK de muestra,
    las capturas o este plan.
+
+## Primer avance
+
+Tema oscuro nativo, navegación inferior y parada global implementados en la rama.
+«Explorar» queda como pantalla secundaria accesible desde Aparatos sin cambiar
+su comportamiento. La selección por ficha, los filtros y el diseño de tarjetas
+se cierran en el siguiente paso. Las pruebas visuales en Android siguen pendientes.
