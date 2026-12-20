@@ -104,10 +104,10 @@ y ni siquiera se anota. El celular usa su red Wi-Fi aunque los datos móviles es
 | net | write | interactuar | `args: {"hex":"0A0B","wait":500,"port":10002}`. Envía por TCP (la abre si das el puerto) |
 | net | udp | interactuar | `args: {"port":1234,"hex":"0A0B","wait":1000}`. Envía un datagrama y junta lo que conteste esa IP |
 | net | http | interactuar | `args: {"port":80,"path":"/x","method":"POST","headers":{..},"body":"..."}` |
-| net | put | general | `args: {"name":"neo.jpg","part":0,"parts":3,"b64":"...","sha256":"<64 hex del archivo completo>"}`. Sube un archivo al teléfono en partes; al llegar la última se arma y se compara el sha256. Solo jpg, png, mp3, m4a, mp4; máx 8 MB y 10 archivos |
+| net | put | general | `args: {"name":"neo.jpg","part":0,"parts":3,"b64":"...","sha256":"<64 hex del archivo completo>"}`. Sube un archivo al teléfono en partes; al llegar la última se arma y se compara el sha256. Solo jpg, png, mp3, m4a, mp4, html; máx 8 MB y 10 archivos |
 | net | files | general | Archivos subidos, con quién se comparten, cuánto les queda y cuántas veces se descargaron |
 | net | drop | general | `args: {"name":"neo.jpg"}` o `{"all":true}`. Borra y deja de compartir |
-| net | share | interactuar | `dev` = el aparato que descarga. `args: {"name":"neo.jpg","minutes":10}` (1–30). Devuelve `url` (`http://<ip del celular>:<puerto>/<clave>/neo.jpg`) para dársela al aparato, p. ej. con `http` a un reproductor DLNA |
+| net | share | interactuar | `dev` = el aparato que descarga. `args: {"name":"neo.jpg","minutes":10,"corta":true}` (1–30). Con `corta` la clave es de 4 letras, para escribirla con el control. Devuelve `url` y `para_escribir` (`http://<ip del celular>:<puerto>/<clave>/neo.jpg`) para dársela al aparato, p. ej. con `http` a un reproductor DLNA |
 | net | unshare | general | Deja de compartir todo y apaga el servidor |
 
 Resguardos de red (`NetGuard` en `NetTools.kt`): rutas, cuerpos y mensajes con palabras de actualizar o resetear
@@ -115,7 +115,7 @@ Resguardos de red (`NetGuard` en `NetTools.kt`): rutas, cuerpos y mensajes con p
 envíos de máx 1.024 bytes y cuerpos de máx 8 KB. HTTPS acepta certificados propios (solo en la red local).
 
 Servidor de archivos (`FileShare.kt`, v0.8.1): sirve solo lo subido con `put`, nunca carpetas del teléfono.
-Escucha solo en la IP del Wi-Fi, en un puerto al azar, y solo mientras haya algo compartido (se apaga solo al vencer).
+Escucha solo en la IP del Wi-Fi, en el puerto 8080 (o uno al azar si está ocupado), y solo mientras haya algo compartido (se apaga solo al vencer).
 Cada `share` crea una dirección con clave al azar que solo puede descargar la IP de `dev`, que debe estar en
 Interactuar; cualquier otra IP recibe 403. Solo GET/HEAD (con rangos, para audio y video). Cada descarga o rechazo
 queda en el Registro. «Cortar todo» y apagar el puente también lo apagan.

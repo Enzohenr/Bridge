@@ -138,4 +138,19 @@ class FileShareTest {
         assertEquals(Reply.ERROR, fs.share("falta.jpg", "192.168.1.50", loop, 5).code)
         assertNull(fs.port())
     }
+
+    @Test fun paginaConDireccionCorta() {
+        val fs = FileShare(tmp())
+        upload(fs, "p.html", "<html><body>hola</body></html>".toByteArray())
+        val d = fs.open("p.html", "127.0.0.1", loop, 5, short = true).data as JSONObject
+        val typed = d.getString("para_escribir")
+        val key = typed.substringAfter('/').substringBefore('/')
+        assertEquals(4, key.length)
+        assertTrue(key.all { it in "abcdefghjkmnpqrstuvwxyz23456789" })
+        val (code, head, body) = fetch(fs.port()!!, "/$key/p.html")
+        assertEquals(200, code)
+        assertTrue(head.contains("Content-Type: text/html"))
+        assertEquals("<html><body>hola</body></html>", String(body))
+        fs.close()
+    }
 }

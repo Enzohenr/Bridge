@@ -525,11 +525,12 @@ class NetTransport(private val ctx: Context) : Transport {
         fileShare.close()
     }
 
-    /** args: {"name":"neo.jpg","minutes":10} → dirección que solo [ip] puede descargar, por un rato. */
+    /** args: {"name":"neo.jpg","minutes":10,"corta":true} → dirección que solo [ip] puede descargar, por un rato. */
     private fun share(net: Network, ip: String, args: JSONObject): Reply {
         val bind = cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address }?.address
             ?: return Reply(Reply.ERROR, msg = "el celular no tiene IPv4 en el Wi-Fi")
-        return fileShare.share(args.optString("name", ""), ip, bind, args.optInt("minutes", FileShare.DEFAULT_MINUTES))
+        return fileShare.share(args.optString("name", ""), ip, bind, args.optInt("minutes", FileShare.DEFAULT_MINUTES),
+            short = args.optBoolean("corta", false))
     }
 
     // ---------- interactuar ----------

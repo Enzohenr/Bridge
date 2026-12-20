@@ -41,7 +41,12 @@ class FileShare(
         val TYPES = mapOf(
             "jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png",
             "mp3" to "audio/mpeg", "m4a" to "audio/mp4", "mp4" to "video/mp4",
+            "html" to "text/html; charset=utf-8", "htm" to "text/html; charset=utf-8",
         )
+        /** Puerto fijo para que la dirección sea corta y fácil de escribir con el control; si está ocupado, uno al azar. */
+        const val PORT = 8080
+        /** Letras para claves cortas: sin 0/o ni 1/l/i, que se confunden en la pantalla de la tele. */
+        private const val SHORT_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
         private val NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
         /** Motivo para rechazar un nombre de archivo, o null si sirve. */
@@ -169,27 +174,33 @@ class FileShare(
      * [bind] es la IPv4 del teléfono en el Wi-Fi: el servidor no escucha en ninguna otra red.
      */
     @Synchronized
-    fun share(name: String, allowed: String, bind: InetAddress, minutes: Int): Reply {
+    fun share(name: String, allowed: String, bind: InetAddress, minutes: Int, short: Boolean = false): Reply {
         refuseName(name)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
         NetGuard.refuseAddress(allowed)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
-        return open(name, allowed, bind, minutes)
+        return open(name, allowed, bind, minutes, short)
     }
 
     /** Igual que [share] pero sin revisar que [allowed] sea de la red local (las pruebas usan 127.0.0.1). */
     @Synchronized
-    internal fun open(name: String, allowed: String, bind: InetAddress, minutes: Int): Reply {
+    internal fun open(name: String, allowed: String, bind: InetAddress, minutes: Int, short: Boolean = false): Reply {
         if (!fileOf(name).exists()) return Reply(Reply.ERROR, msg = "$name no está subido (usa put)")
         expire()
         val s = server?.takeIf { !it.isClosed && it.inetAddress == bind } ?: run {
             stop()
             start(bind)
         }
-        val token = ByteArray(12).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        // Clave corta (4 letras) para escribirla con el control; la descarga igual queda limitada a la IP autorizada.
+        var token: String
+        do {
+            token = if (short) String(CharArray(4) { SHORT_ALPHABET[random.nextInt(SHORT_ALPHABET.length)] })
+            else ByteArray(12).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        } while (shares.containsKey(token))
         val until = now() + minutes.coerceIn(1, MAX_MINUTES) * 60_000L
         shares[token] = Shared(token, name, allowed, until)
         val url = "http://${bind.hostAddress}:${s.localPort}/$token/$name"
+        val typed = "${bind.hostAddress}:${s.localPort}/$token/$name"
         log("compartiendo $name con $allowed hasta ${minutes.coerceIn(1, MAX_MINUTES)} min")
-        return Reply(Reply.OK, JSONObject().put("url", url).put("para", allowed).put("tipo", typeOf(name))
+        return Reply(Reply.OK, JSONObject().put("url", url).put("para_escribir", typed).put("para", allowed).put("tipo", typeOf(name))
             .put("bytes", fileOf(name).length()).put("vence_en_s", (until - now()) / 1000))
     }
 
@@ -215,15 +226,24 @@ class FileShare(
 
     private fun stopIfIdle() { if (shares.isEmpty()) stop() }
 
-    private fun start(bind: InetAddress): ServerSocket {
-        val s = ServerSocket()
-        s.reuseAddress = true
-        s.bind(InetSocketAddress(bind, 0), 8)
+    private fun start(addr: InetAddress): ServerSocket {
+        val fixed = ServerSocket()
+        fixed.reuseAddress = true
+        val s = try {
+            fixed.bind(InetSocketAddress(addr, PORT), 8); fixed
+        } catch (_: Exception) {
+            fixed.close()
+            ServerSocket().also { it.reuseAddress = true; it.bind(InetSocketAddress(addr, 0), 8) }
+        }
+        started(s, addr)
+        return s
+    }
+
+    private fun started(s: ServerSocket, bind: InetAddress) {
         s.soTimeout = 1000
         server = s
         thread = Thread({ loop(s) }, "bridge-compartir").apply { isDaemon = true; start() }
         log("servidor de archivos encendido en ${bind.hostAddress}:${s.localPort}")
-        return s
     }
 
     private fun stop() {
@@ -299,7 +319,7 @@ class FileShare(
             code = 206
         }
         val type = typeOf(f.name) ?: "application/octet-stream"
-        val dlnaMode = if (type.startsWith("image/")) "Interactive" else "Streaming"
+        val dlnaMode = if (type.startsWith("image/") || type.startsWith("text/")) "Interactive" else "Streaming"
         val h = StringBuilder()
             .append("HTTP/1.1 $code ${if (code == 206) "Partial Content" else "OK"}\r\n")
             .append("Content-Type: $type\r\n")
