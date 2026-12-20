@@ -2,6 +2,10 @@ package com.enzohenr.bridge.ui
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.provider.Settings as AndroidSettings
 import android.view.View
@@ -15,11 +19,14 @@ import com.enzohenr.bridge.Device
 import com.enzohenr.bridge.EventLog
 import com.enzohenr.bridge.Level
 import com.enzohenr.bridge.SharpLe661u
+import com.enzohenr.bridge.TvIdentity
+import com.enzohenr.bridge.TvIdentityAdapter
 import com.enzohenr.bridge.looksLikeTv
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Aparatos: buscar cercanos / emparejar, y la lista de aparatos conocidos.
@@ -70,7 +77,11 @@ class DevicesTab(
     // ---------- Mis aparatos ----------
     private val list = ui.column()
 
-    private val filters = ui.row()
+    private val filters = ui.row().apply {
+        background = ui.filled(ui.fieldColor, 14)
+        setPadding(ui.dp(4), 0, ui.dp(4), 0)
+        layoutParams = ui.full(4).apply { bottomMargin = ui.dp(14) }
+    }
     private val heading = ui.row(
         ui.text(29f, bold = true, s = "Aparatos").apply {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -123,7 +134,8 @@ class DevicesTab(
     private fun refreshFilters() {
         filters.removeAllViews()
         for (name in listOf("Todos", "Wi-Fi", "Bluetooth")) {
-            filters.addView(ui.chip(name, ui.accent, name == filter) {
+            val active = name == filter
+            filters.addView(ui.secondary(name, if (active) ui.accent else ui.grey) {
                 filter = name
                 if (name != showScan) {
                     if (bt.scanning) bt.stopScan()
@@ -133,7 +145,15 @@ class DevicesTab(
             }.apply {
                 minHeight = ui.dp(48)
                 minimumHeight = ui.dp(48)
-                layoutParams = ui.weight(6, 5)
+                textSize = 13f
+                setPadding(ui.dp(3), 0, ui.dp(3), 0)
+                isSelected = active
+                setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+                background = InsetDrawable(
+                    ripple(if (active) ui.mintSurface else Color.TRANSPARENT),
+                    ui.dp(2), ui.dp(5), ui.dp(2), ui.dp(5),
+                )
+                layoutParams = ui.weight(0)
             })
         }
     }
@@ -345,18 +365,6 @@ class DevicesTab(
             ui.secondary("Explorar registro") { ui.toast("Vista de ejemplo. No se conecta al aparato.") }
                 .apply { layoutParams = LinearLayout.LayoutParams(-2, -2) },
         )
-        val levels = ui.column()
-        for (lv in Level.values()) {
-            levels.addView(ui.chip(lv.label, levelColor(lv), d.level == lv) {
-                if (d.level != lv) {
-                    App.devices.setLevel(d.id, lv)
-                    EventLog.add("info", "Permiso: ${d.id} → ${lv.label}")
-                    refreshList()
-                }
-            }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2)
-                minHeight = ui.dp(48)
-                minimumHeight = ui.dp(48) })
-        }
         val vendor = ui.field(d.vendor, "fabricante")
         val model = ui.field(d.model, "modelo")
         val fw = ui.field(d.firmware, "firmware (si se conoce)")
@@ -373,11 +381,17 @@ class DevicesTab(
             ui.link("Compartir") { shareCatalog(d) },
             ui.link("Olvidar") { forget(d) },
         )
-        levels.visibility = View.GONE
-        permission.addView(ui.fold("Cambiar permiso", levels))
-        permission.addView(levels)
-        val advanced = ui.column(ui.hint(d.id), actions, info).apply { visibility = View.GONE }
-        return ui.column(remote, permission, evidence,
+        permission.addView(ui.secondary("Cambiar permiso") { changePermission(d.id) }.apply {
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
+            minimumHeight = ui.dp(48)
+        })
+        val isTv = looksLikeTv(d) || App.tvIdentification.suggested(d) != null
+        val advanced = ui.column(ui.hint(d.id), actions).apply {
+            if (!isTv) addView(info)
+            visibility = View.GONE
+        }
+        val identity = if (isTv) identificationCard(d, info) else View(ui.a).apply { visibility = View.GONE }
+        return ui.column(remote, permission, identity, evidence,
             ui.primary("Explorar registro") { showCatalog(d) }.apply {
                 isAllCaps = false
                 compoundDrawablePadding = ui.dp(7)
@@ -386,6 +400,152 @@ class DevicesTab(
             },
             ui.card(ui.fold("Avanzado", advanced), advanced).apply { background = ui.surface(ui.card) },
         )
+    }
+
+    private fun ripple(color: Int) = RippleDrawable(
+        ColorStateList.valueOf((ui.accent and 0x00ffffff) or 0x33000000),
+        ui.filled(color, 10), ui.filled(Color.WHITE, 10),
+    )
+
+    private fun changePermission(id: String) {
+        val current = App.devices.get(id)?.level ?: return
+        val choices = ui.column().apply { setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(4)) }
+        var pending = current
+        val dialog = AlertDialog.Builder(ui.a).setTitle("Cambiar permiso")
+            .setView(ScrollView(ui.a).apply { addView(choices) })
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar") { _, _ ->
+                if (pending != current && App.devices.setLevelIfUnchanged(id, current, pending)) {
+                    EventLog.add("info", "Permiso: ${id} → ${pending.label}")
+                } else if (pending != current) {
+                    ui.toast("El permiso cambió. Vuelve a abrir el selector.")
+                }
+                refreshList()
+            }.create()
+        val options = mutableMapOf<Level, Pair<View, TextView>>()
+        for (level in Level.values()) {
+            val description = when (level) {
+                Level.BLOQUEADO -> "Sin acceso"
+                Level.ESCUCHAR -> "Solo lectura"
+                Level.INTERACTUAR -> "Puede enviar órdenes"
+            }
+            val label = ui.column(
+                ui.text(15f, if (level == Level.INTERACTUAR) ui.amber else ui.white, true, level.label),
+                ui.hint(description),
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+            val currentMark = ui.text(13f, levelColor(level), true)
+                .apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            val option = ui.row(label, currentMark).apply {
+                layoutParams = ui.full(4)
+                minimumHeight = ui.dp(52)
+                setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6))
+                contentDescription = "${level.label}. $description" + if (level == current) ". Permiso actual" else ""
+                isFocusable = true
+                setOnClickListener {
+                    pending = level
+                    options.forEach { (item, row) -> stylePermissionOption(row.first, row.second, item, current, pending) }
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = pending != current
+                }
+            }
+            options[level] = option to currentMark
+            stylePermissionOption(option, currentMark, level, current, current)
+            choices.addView(option)
+        }
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false }
+        dialog.show()
+    }
+
+    private fun stylePermissionOption(view: View, mark: TextView, option: Level, current: Level, pending: Level) {
+        mark.text = when (option) {
+            current -> "✓ Actual"
+            pending -> "Por guardar"
+            else -> ""
+        }
+        view.isSelected = option == pending
+        val surface = when {
+            option != pending -> ui.fieldColor
+            option == Level.INTERACTUAR -> ui.amberSurface
+            else -> ui.mintSurface
+        }
+        view.background = ripple(surface)
+    }
+
+    private fun identificationCard(d: Device, manual: View): View {
+        val label = ui.title("Identificación de TV")
+        val model = d.model.ifBlank { "Sin registrar" }
+        val software = d.firmware.ifBlank { "Sin registrar" }
+        val card = ui.card(label, ui.hint("Modelo registrado: $model"), ui.hint("Software registrado: $software"))
+        val adapter = App.tvIdentification.suggested(d)
+        val canQuery = d.transport == "net" && App.tvIdentification.adapters.isNotEmpty()
+        if (canQuery) {
+            val button = ui.secondary(if (adapter == null) "Elegir familia para consultar" else "Consultar modelo y software") {
+                if (App.devices.level(d.id) != Level.INTERACTUAR) {
+                    ui.toast("Elige «Interactuar» en Permiso para enviar la consulta de lectura.")
+                } else if (adapter != null) {
+                    queryIdentification(d, adapter, false)
+                } else {
+                    val adapters = App.tvIdentification.adapters
+                    AlertDialog.Builder(ui.a).setTitle("¿De qué familia es tu TV?")
+                        .setItems(adapters.map { it.label }.toTypedArray()) { _, index ->
+                            val choice = adapters[index]
+                            AlertDialog.Builder(ui.a).setTitle(choice.label)
+                                .setMessage("Confirma si tu TV es de esta familia. Bridge solo pedirá el modelo y la versión de software.")
+                                .setNegativeButton("Cancelar", null)
+                                .setPositiveButton("Consultar") { _, _ -> queryIdentification(d, choice, true) }.show()
+                        }.setNegativeButton("Mi familia no aparece") { _, _ ->
+                            ui.toast("Puedes registrar el modelo a mano en esta ficha.")
+                        }.show()
+                }
+            }.apply {
+                minimumHeight = ui.dp(48)
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
+            }
+            card.addView(button)
+        }
+        manual.visibility = View.GONE
+        card.addView(ui.fold("Editar identificación a mano", manual))
+        card.addView(manual)
+        return card
+    }
+
+    private fun queryIdentification(d: Device, adapter: TvIdentityAdapter, confirmedFamily: Boolean) {
+        val requested = AtomicBoolean(true)
+        val loading = AlertDialog.Builder(ui.a).setTitle("Consultando TV")
+            .setMessage("Solo modelo y versión de software.")
+            .setNegativeButton("Cerrar", null).create()
+        loading.setOnDismissListener { requested.set(false) }
+        loading.show()
+        Thread {
+            val result = App.tvIdentification.identify(d.id, adapter.id, confirmedFamily, requested::get)
+            ui.a.runOnUiThread {
+                if (!loading.isShowing || ui.a.isFinishing || ui.a.isDestroyed) return@runOnUiThread
+                loading.dismiss()
+                if (selected != d.id || demo || App.devices.get(d.id) !== d) return@runOnUiThread
+                val value = result.value
+                if (value == null) ui.toast(result.failure?.message ?: "No se pudo identificar la TV.")
+                else confirmIdentification(d, value)
+            }
+        }.start()
+    }
+
+    private fun confirmIdentification(d: Device, value: TvIdentity) {
+        val candidate = Device(d.id, d.name, d.level, d.firstSeen, d.lastSeen, d.kind, value.vendor, value.model)
+        val profile = App.tvRemote.profile(candidate)
+        val hint = if (profile == null) "No hay perfil de mando verificado para este modelo."
+            else "Perfil disponible: ${profile.brand} ${profile.family}."
+        val sw = value.firmware ?: "La TV no lo informó; se conserva el dato registrado."
+        AlertDialog.Builder(ui.a).setTitle("Datos obtenidos de la TV")
+            .setMessage("Modelo: ${value.model}\nSoftware: $sw\n\n$hint No cambia el permiso del aparato.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar") { _, _ ->
+                if (App.devices.get(d.id) === d) {
+                    App.devices.setInfo(d.id, vendor = value.vendor, model = value.model, firmware = value.firmware)
+                    refreshList()
+                }
+            }.show()
     }
 
     private fun remoteCard(d: Device): View {

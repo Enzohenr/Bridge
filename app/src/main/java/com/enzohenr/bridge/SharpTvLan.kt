@@ -70,4 +70,47 @@ internal class SharpTvLan(private val context: Context) {
             synchronized(lock) { if (active === socket) active = null }
         }
     }
+
+    /** Fixed, read-only queries. No authentication fallback or arbitrary payload. */
+    @Suppress("DEPRECATION")
+    fun query(address: String, field: TvIdentityQuery, allowed: () -> Boolean): String? {
+        if (NetGuard.refuseAddress(address) != null || !allowed()) return null
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        val network = cm.allNetworks.firstOrNull {
+            cm.getNetworkCapabilities(it)?.let { caps ->
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            } == true
+        } ?: return null
+        val socket = Socket()
+        synchronized(lock) {
+            if (!allowed()) { socket.close(); return null }
+            active = socket
+        }
+        return try {
+            socket.use {
+                network.bindSocket(it)
+                it.connect(InetSocketAddress(address, 10002), 2000)
+                synchronized(lock) {
+                    if (!allowed() || it.isClosed) return null
+                    it.getOutputStream().apply { write(field.frame()); flush() }
+                }
+                val input = it.getInputStream()
+                val end = SystemClock.elapsedRealtime() + 1800
+                field.read {
+                    val remaining = end - SystemClock.elapsedRealtime()
+                    if (remaining <= 0 || !allowed()) -1 else {
+                        it.soTimeout = remaining.toInt()
+                        input.read()
+                    }
+                }
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } finally {
+            synchronized(lock) { if (active === socket) active = null }
+        }
+    }
 }
