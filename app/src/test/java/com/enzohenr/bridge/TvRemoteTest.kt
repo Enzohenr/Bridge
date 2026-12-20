@@ -27,13 +27,15 @@ class TvRemoteTest {
         assertFalse(SharpLe661u.matches(Device("rfcomm:example", tv.name, tv.level, 0, 0)))
     }
 
-    @Test fun onlyVerifiedKeysUseExactFixedFrames() {
+    @Test fun documentedKeysUseExactFixedFrames() {
         val keys = mapOf(TvKey.POWER_ON to "POWR1   ", TvKey.STANDBY to "POWR0   ",
             TvKey.VOL_UP to "RCKY33  ", TvKey.VOL_DOWN to "RCKY32  ", TvKey.MUTE to "RCKY31  ",
-            TvKey.MENU to "RCKY38  ", TvKey.DOWN to "RCKY42  ", TvKey.BACK to "RCKY45  ")
+            TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
+            TvKey.UP to "RCKY41  ", TvKey.DOWN to "RCKY42  ",
+            TvKey.LEFT to "RCKY43  ", TvKey.RIGHT to "RCKY44  ", TvKey.OK to "RCKY40  ")
         assertEquals(keys.keys, SharpLe661u.keys)
         for ((key, frame) in keys) assertArrayEquals((frame + "\r").toByteArray(Charsets.US_ASCII), SharpLe661u.frame(key))
-        for (key in listOf(TvKey.OK, TvKey.UP, TvKey.LEFT, TvKey.RIGHT)) assertNull(SharpLe661u.frame(key))
+
     }
 
     @Test fun routesOnlyToSelectedCompatibleDeviceWithInteractPermission() {
@@ -44,7 +46,9 @@ class TvRemoteTest {
             TvOutcome.OK
         }))
         assertEquals(TvOutcome.PERMISSION, remote.press("net:192.168.10.23", TvKey.MENU))
+        tv.model = "Modelo genérico"
         assertEquals(TvOutcome.UNSUPPORTED, remote.press(tv.id, TvKey.OK))
+        tv.model = "LC-80LE661U"
         for (level in listOf(Level.BLOQUEADO, Level.ESCUCHAR)) {
             tv.level = level
             assertEquals(TvOutcome.PERMISSION, remote.press(tv.id, TvKey.VOL_UP))
@@ -53,6 +57,28 @@ class TvRemoteTest {
         tv.level = Level.INTERACTUAR
         assertEquals(TvOutcome.OK, remote.press(tv.id, TvKey.VOL_UP))
         assertEquals(listOf(tv.address to TvKey.VOL_UP), calls)
+    }
+
+    @Test fun genericTvIsVisibleButProfileSelectionDoesNotSendOrGrantPermissions() {
+        val devices = Devices(null)
+        val generic = devices.seen("net:192.168.10.24", "Intel DLNA DMR", DeviceKinds.TV)
+        val other = devices.seen("net:192.168.10.25", "SpotifyConnect", DeviceKinds.AUDIO)
+        var sends = 0
+        val remote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u) { _, _, _ ->
+            sends++
+            TvOutcome.OK
+        }))
+        assertTrue(looksLikeTv(generic))
+        assertTrue(looksLikeTv(Device("ble:test", "Equipo", Level.BLOQUEADO, 0, 0, kind = DeviceKinds.TV)))
+        assertFalse(looksLikeTv(other))
+        assertNull(remote.profile(generic))
+        val choice = remote.profiles().single()
+        devices.setInfo(generic.id, vendor = choice.brand, model = choice.modelLabel)
+        assertEquals(choice, remote.profile(generic))
+        assertNull(remote.profile(other))
+        assertEquals(Level.BLOQUEADO, generic.level)
+        assertEquals(TvOutcome.PERMISSION, remote.press(generic.id, TvKey.OK))
+        assertEquals(0, sends)
     }
 
     @Test fun secondTapIsDiscardedAndRevocationIsVisibleBeforeSend() {

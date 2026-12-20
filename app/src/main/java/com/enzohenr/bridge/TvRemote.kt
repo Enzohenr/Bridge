@@ -5,13 +5,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal enum class TvKey(val label: String) {
     POWER_ON("Encender"), STANDBY("Apagar"), VOL_UP("Vol +"), VOL_DOWN("Vol −"), MUTE("Silenciar / restaurar"),
-    MENU("Menú"), UP("Arriba"), DOWN("Abajo"), LEFT("Izquierda"), RIGHT("Derecha"), OK("Aceptar"), BACK("Atrás")
+    MENU("Menú"), UP("Arriba"), DOWN("Abajo"), LEFT("Izquierda"), RIGHT("Derecha"), OK("OK"), BACK("Atrás")
 }
 
 internal interface TvProfile {
     val id: String
     val brand: String
     val family: String
+    val modelLabel: String
     val keys: Set<TvKey>
     fun matches(device: Device): Boolean
 }
@@ -21,11 +22,14 @@ internal object SharpLe661u : TvProfile {
     override val id = "sharp-aquos-le661u"
     override val brand = "Sharp"
     override val family = "AQUOS LE661U"
+    override val modelLabel = "LC-80LE661U"
     private val model = Regex("(?<![A-Z0-9])LC[- ]?80LE661U(?![A-Z0-9])")
     private val commands = mapOf(
         TvKey.POWER_ON to "POWR1   ", TvKey.STANDBY to "POWR0   ",
         TvKey.VOL_UP to "RCKY33  ", TvKey.VOL_DOWN to "RCKY32  ", TvKey.MUTE to "RCKY31  ",
-        TvKey.MENU to "RCKY38  ", TvKey.DOWN to "RCKY42  ", TvKey.BACK to "RCKY45  ",
+        TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
+        TvKey.UP to "RCKY41  ", TvKey.DOWN to "RCKY42  ",
+        TvKey.LEFT to "RCKY43  ", TvKey.RIGHT to "RCKY44  ", TvKey.OK to "RCKY40  ",
     )
     override val keys: Set<TvKey> get() = commands.keys
     override fun matches(device: Device): Boolean = device.transport == "net" &&
@@ -53,6 +57,7 @@ internal class TvRemote(
     private val bindings: List<TvBinding>,
 ) {
     private val busy = AtomicBoolean()
+    fun profiles(): List<TvProfile> = bindings.map { it.profile }
     fun profile(device: Device): TvProfile? = bindings.firstOrNull { it.profile.matches(device) }?.profile
 
     fun press(id: String, key: TvKey): TvOutcome {
@@ -71,7 +76,6 @@ internal class TvRemote(
 }
 
 internal fun looksLikeTv(device: Device): Boolean =
-    device.transport == "net" && (
-        device.kind == DeviceKinds.TV || device.kind.equals("Televisor", true) ||
-            Regex("(?i)\\b(TV|Televisor|AQUOS|Sharp)\\b").containsMatchIn(device.name)
-        )
+    device.kind.equals(DeviceKinds.TV, true) || device.kind.equals("Televisor", true) ||
+        (device.transport == "net" &&
+            Regex("(?i)\\b(TV|Televisor|AQUOS|Sharp)\\b").containsMatchIn(device.name))

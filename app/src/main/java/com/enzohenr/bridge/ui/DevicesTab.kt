@@ -392,24 +392,45 @@ class DevicesTab(
         val profile = if (demo && d.id == "net:demo-sharp") SharpLe661u else if (demo) null else App.tvRemote.profile(d)
         if (profile == null && !looksLikeTv(d)) return View(ui.a).apply { visibility = View.GONE }
         val hint = when {
-            profile == null -> "Esta TV todavía no tiene un perfil compatible. Revisa el modelo en Avanzado."
+            d.transport != "net" -> "Este mando funciona por Wi-Fi. Busca la ficha Wi-Fi de tu TV."
+            profile == null -> "Elige un perfil que coincida con tu TV. No necesitas escribir el modelo."
             demo -> "Prueba el diseño sin conectarte al aparato."
-            d.level != Level.INTERACTUAR -> "Activa Interactuar en Permiso para usar el control."
+            d.level != Level.INTERACTUAR -> "Activa Interactuar en Permiso para usar las teclas."
             else -> profile.brand + " · " + profile.family + " · por Wi-Fi"
         }
         val card = ui.card(ui.title("Control remoto"), ui.hint(hint))
-        if (profile != null) {
-            card.addView(ui.secondary("Abrir control") {
-                TvRemoteDialog(ui, d, profile, demo).show()
+        if (profile != null || (d.transport == "net" && !demo)) {
+            card.addView(ui.secondary(if (profile != null) "Abrir control" else "Elegir perfil") {
+                if (profile != null) TvRemoteDialog(ui, d, profile, demo).show()
+                else chooseTvProfile(d)
             }.apply {
                 isAllCaps = false
                 minHeight = ui.dp(48)
                 minimumHeight = ui.dp(48)
-                isEnabled = demo || d.level == Level.INTERACTUAR
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
             })
         }
         return card
+    }
+
+    private fun chooseTvProfile(d: Device) {
+        val profiles = App.tvRemote.profiles()
+        val choices = (profiles.map { "${it.brand} · ${it.family} (${it.modelLabel})" } + "Mi modelo no aparece").toTypedArray()
+        AlertDialog.Builder(ui.a).setTitle("Elige el perfil de tu TV")
+            .setItems(choices) { _, index ->
+                val profile = profiles.getOrNull(index)
+                if (profile == null) {
+                    ui.toast("Todavía no hay control compatible para este modelo.")
+                } else {
+                    AlertDialog.Builder(ui.a).setTitle("¿Es tu ${profile.brand} ${profile.modelLabel}?")
+                        .setMessage("Se guardará este modelo en «${d.displayName}». No se enviará ninguna orden ni cambiará su permiso.")
+                        .setNegativeButton("Cancelar", null)
+                        .setPositiveButton("Guardar perfil") { _, _ ->
+                            App.devices.setInfo(d.id, vendor = profile.brand, model = profile.modelLabel)
+                            refreshList()
+                        }.show()
+                }
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun rename(d: Device) {
