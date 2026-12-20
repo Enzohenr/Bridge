@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Bridge.Dark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101518</item>
+        <item name="android:colorAccent">#77E0BE</item>
+        <item name="android:statusBarColor">#101518</item>
+        <item name="android:navigationBarColor">#101518</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <style name="Theme.Bridge.Ice" parent="Theme.Bridge.Dark">
+        <item name="android:colorAccent">#A6D7FF</item>
+        <item name="android:windowBackground">#0B1620</item>
+        <item name="android:statusBarColor">#0B1620</item>
+        <item name="android:navigationBarColor">#0B1620</item>
+    </style>
+    <style name="Theme.Bridge.Lavender" parent="Theme.Bridge.Dark">
+        <item name="android:colorAccent">#C5B7F6</item>
+        <item name="android:windowBackground">#13141E</item>
+        <item name="android:statusBarColor">#13141E</item>
+        <item name="android:navigationBarColor">#13141E</item>
+    </style>
+    <style name="Theme.Bridge.Olive" parent="Theme.Bridge.Dark">
+        <item name="android:colorAccent">#C4D99E</item>
+        <item name="android:windowBackground">#131614</item>
+        <item name="android:statusBarColor">#131614</item>
+        <item name="android:navigationBarColor">#131614</item>
+    </style>
+    <style name="Theme.Bridge.Red" parent="Theme.Bridge.Dark">
+        <item name="android:colorAccent">#FF858D</item>
+        <item name="android:windowBackground">#111113</item>
+        <item name="android:statusBarColor">#111113</item>
+        <item name="android:navigationBarColor">#111113</item>
+    </style>
+    <style name="Theme.Bridge.NavBie" parent="Theme.Bridge.Dark">
+        <item name="android:colorAccent">#FF791F</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+    </style>
+</resources>

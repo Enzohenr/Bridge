@@ -10,8 +10,10 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import com.enzohenr.bridge.BridgeTheme
 
 /** Una pestaña de la pantalla principal. */
 interface Tab {
@@ -25,16 +27,37 @@ interface Tab {
 }
 
 /** Piezas de interfaz comunes (mismo estilo que NavBie: tarjetas oscuras, acento verde agua). */
-class Ui(val a: Activity) {
-    val bg = Color.parseColor("#0B1E2D")
-    val card = Color.parseColor("#13293B")
-    val fieldColor = Color.parseColor("#1C3549")
-    val accent = Color.parseColor("#2EC4B6")
-    val amber = Color.parseColor("#F5A524")
-    val white = Color.WHITE
-    val grey = Color.parseColor("#8FA3B5")
-    val red = Color.parseColor("#E5484D")
-    val green = Color.parseColor("#46A758")
+class Ui(val a: Activity, theme: BridgeTheme = BridgeTheme.MINT) {
+    val bg = Color.parseColor(theme.bg)
+    val card = Color.parseColor(theme.card)
+    val fieldColor = Color.parseColor(theme.field)
+    val accent = Color.parseColor(theme.accent)
+    val action = Color.parseColor(theme.action)
+    val onAction = Color.parseColor(theme.onAction)
+    val amber = Color.parseColor(theme.amber)
+    val white = Color.parseColor(theme.text)
+    val grey = Color.parseColor(theme.muted)
+    val red = Color.parseColor(theme.stop)
+    val green = Color.parseColor("#A4D4B6")
+    val mintSurface = Color.parseColor(theme.selection)
+    val amberSurface = Color.parseColor(theme.amberSurface)
+    val edge = Color.parseColor(theme.edge)
+
+    internal fun icon(glyph: Glyph, color: Int = accent, size: Int = 22) = BridgeIcon(glyph, color, dp(size))
+
+    internal fun iconTile(glyph: Glyph, size: Int = 46, iconSize: Int = 24) = ImageView(a).apply {
+        background = filled(mintSurface, 12)
+        setImageDrawable(icon(glyph, size = iconSize))
+        scaleType = ImageView.ScaleType.CENTER
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { marginEnd = dp(12) }
+    }
+
+    fun surface(color: Int, border: Int = edge, radius: Int = 16) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), border)
+    }
 
     fun dp(n: Int) = (n * a.resources.displayMetrics.density).toInt()
 
@@ -57,7 +80,7 @@ class Ui(val a: Activity) {
 
     fun hint(s: String) = text(13f, grey, s = s)
 
-    fun mono(size: Float = 12f) = text(size, Color.parseColor("#C8D6E5")).apply { typeface = Typeface.MONOSPACE }
+    fun mono(size: Float = 12f) = text(size, grey).apply { typeface = Typeface.MONOSPACE }
 
     fun column(vararg views: View) = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -103,8 +126,8 @@ class Ui(val a: Activity) {
         textSize = 17f
         setTypeface(typeface, Typeface.BOLD)
         stateListAnimator = null
-        setTextColor(bg)
-        background = filled(accent, 24)
+        setTextColor(onAction)
+        background = filled(action, 24)
         minHeight = dp(54)
         layoutParams = full(10)
         setOnClickListener { onClick() }
