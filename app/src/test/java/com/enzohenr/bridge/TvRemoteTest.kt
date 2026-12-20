@@ -30,7 +30,7 @@ class TvRemoteTest {
     @Test fun documentedKeysUseExactFixedFrames() {
         val keys = mapOf(TvKey.POWER_ON to "POWR1   ", TvKey.STANDBY to "POWR0   ",
             TvKey.VOL_UP to "RCKY33  ", TvKey.VOL_DOWN to "RCKY32  ", TvKey.MUTE to "RCKY31  ",
-            TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
+            TvKey.SOURCE to "RCKY36  ", TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
             TvKey.UP to "RCKY41  ", TvKey.DOWN to "RCKY42  ",
             TvKey.LEFT to "RCKY43  ", TvKey.RIGHT to "RCKY44  ", TvKey.OK to "RCKY40  ")
         assertEquals(keys.keys, SharpLe661u.keys)
@@ -100,6 +100,17 @@ class TvRemoteTest {
             worker.join(3000)
         }
         assertEquals(TvOutcome.PERMISSION, first)
+    }
+
+    @Test fun sourceOpensNativeSelectorWithOneCommandOnly() {
+        val sent = mutableListOf<TvKey>()
+        val remote = TvRemote({ tv }, listOf(TvBinding(SharpLe661u) { _, key, _ ->
+            sent += key
+            TvOutcome.OK
+        }))
+        assertEquals(TvOutcome.OK, remote.press(tv.id, TvKey.SOURCE))
+        assertEquals(listOf(TvKey.SOURCE), sent)
+        assertArrayEquals("RCKY36  \r".toByteArray(Charsets.US_ASCII), SharpLe661u.frame(TvKey.SOURCE))
     }
 
     @Test fun surfacesFailureWithoutRetry() {

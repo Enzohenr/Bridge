@@ -4,6 +4,8 @@ import android.app.AlertDialog
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.ScrollView
 import com.enzohenr.bridge.App
 import com.enzohenr.bridge.Device
@@ -29,23 +31,45 @@ internal class TvRemoteDialog(
     private var busy = false
 
     fun show() {
-        val body = ui.column(ui.hint(profile.brand + " · " + profile.family), status).apply {
-            setPadding(ui.dp(18), ui.dp(4), ui.dp(18), ui.dp(12))
+        val shell = ui.column().apply {
+            background = ui.surface(ui.card, radius = 26)
+            setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(12))
+            layoutParams = ui.full(0)
         }
-        fun group(title: String, vararg rows: List<TvKey>) {
-            val available = rows.map { row -> row.filter { it in profile.keys } }.filter { it.isNotEmpty() }
+        val body = ui.column(ui.hint(profile.brand + " · " + profile.family), status, shell).apply {
+            setPadding(ui.dp(16), ui.dp(4), ui.dp(16), ui.dp(12))
+        }
+        fun strip(vararg keys: TvKey) {
+            val available = keys.filter { it in profile.keys }
             if (available.isEmpty()) return
-            val section = ui.card(ui.label(title)).apply { background = ui.surface(ui.card) }
-            for (row in available) {
-                val controls = ui.row().apply { gravity = Gravity.CENTER }
-                row.forEach { key -> controls.addView(button(key, row.size > 1)) }
-                section.addView(controls)
-            }
-            body.addView(section)
+            val row = ui.row().apply { gravity = Gravity.CENTER }
+            available.forEach { row.addView(button(it, directional = false)) }
+            shell.addView(row)
         }
-        group("Navegación", listOf(TvKey.MENU, TvKey.BACK), listOf(TvKey.UP), listOf(TvKey.LEFT, TvKey.OK, TvKey.RIGHT), listOf(TvKey.DOWN))
-        group("Sonido", listOf(TvKey.VOL_DOWN, TvKey.VOL_UP), listOf(TvKey.MUTE))
-        group("Energía", listOf(TvKey.POWER_ON, TvKey.STANDBY))
+        strip(TvKey.POWER_ON, TvKey.SOURCE, TvKey.STANDBY)
+        val pad = ui.column().apply {
+            gravity = Gravity.CENTER
+            setPadding(0, ui.dp(5), 0, ui.dp(5))
+            layoutParams = ui.full(4)
+        }
+        val padSlots = listOf(
+            listOf(null, TvKey.UP, null),
+            listOf(TvKey.LEFT, TvKey.OK, TvKey.RIGHT),
+            listOf(null, TvKey.DOWN, null),
+        )
+        if (padSlots.flatten().any { it in profile.keys }) {
+            for (slots in padSlots) {
+                val row = ui.row().apply { gravity = Gravity.CENTER }
+                for (key in slots) {
+                    if (key != null && key in profile.keys) row.addView(button(key, directional = true))
+                    else row.addView(Space(ui.a), LinearLayout.LayoutParams(ui.dp(58), ui.dp(50)))
+                }
+                pad.addView(row)
+            }
+            shell.addView(pad)
+        }
+        strip(TvKey.MENU, TvKey.BACK)
+        strip(TvKey.VOL_DOWN, TvKey.MUTE, TvKey.VOL_UP)
         dialog = AlertDialog.Builder(ui.a)
             .setTitle("Control remoto")
             .setView(ScrollView(ui.a).apply { addView(body) })
@@ -54,9 +78,10 @@ internal class TvRemoteDialog(
         refresh()
     }
 
-    private fun button(key: TvKey, distributed: Boolean): Button {
+    private fun button(key: TvKey, directional: Boolean): Button {
         val visible = when (key) {
-            TvKey.UP -> "↑"; TvKey.DOWN -> "↓"; TvKey.LEFT -> "←"; TvKey.RIGHT -> "→"; else -> key.label
+            TvKey.UP -> "↑"; TvKey.DOWN -> "↓"; TvKey.LEFT -> "←"; TvKey.RIGHT -> "→"
+            TvKey.MUTE -> "Silencio"; else -> key.label
         }
         val b = ui.secondary(visible, if (key == TvKey.STANDBY) ui.red else ui.accent) {
             if (key == TvKey.STANDBY && !demo && !busy) {
@@ -70,8 +95,18 @@ internal class TvRemoteDialog(
             isAllCaps = false
             minHeight = ui.dp(48)
             minimumHeight = ui.dp(48)
-            layoutParams = if (distributed) ui.weight(4, 4)
-            else android.widget.LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(4) }
+            setPadding(ui.dp(4), 0, ui.dp(4), 0)
+            textSize = if (directional && key != TvKey.OK) 24f else 13f
+            background = ui.surface(
+                if (key == TvKey.OK || key == TvKey.SOURCE) ui.mintSurface else ui.fieldColor,
+                border = if (key == TvKey.OK || key == TvKey.SOURCE) ui.accent else ui.edge,
+                radius = if (directional) 28 else 15,
+            )
+            layoutParams = if (directional) LinearLayout.LayoutParams(ui.dp(52), ui.dp(48)).apply {
+                marginStart = ui.dp(3); marginEnd = ui.dp(3); bottomMargin = ui.dp(2)
+            } else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = ui.dp(3); marginEnd = ui.dp(3); topMargin = ui.dp(5)
+            }
         }
         buttons += b
         return b
@@ -79,7 +114,7 @@ internal class TvRemoteDialog(
 
     private fun refresh() {
         val allowed = demo || App.devices.level(device.id) == Level.INTERACTUAR
-        buttons.forEach { it.isEnabled = !busy && allowed }
+        buttons.forEach { it.isEnabled = !busy && allowed; it.alpha = if (it.isEnabled) 1f else 0.52f }
         if (!allowed) status.text = TvOutcome.PERMISSION.message
     }
 
@@ -98,7 +133,9 @@ internal class TvRemoteDialog(
             ui.a.runOnUiThread {
                 if (!dialog.isShowing) return@runOnUiThread
                 busy = false
-                status.text = key.label + " · " + result.message
+                status.text = if (key == TvKey.SOURCE && result == TvOutcome.OK)
+                    "Si ves la lista de entradas, elige con las flechas y pulsa OK."
+                else key.label + " · " + result.message
                 refresh()
             }
         }

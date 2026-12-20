@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal enum class TvKey(val label: String) {
     POWER_ON("Encender"), STANDBY("Apagar"), VOL_UP("Vol +"), VOL_DOWN("Vol −"), MUTE("Silenciar / restaurar"),
-    MENU("Menú"), UP("Arriba"), DOWN("Abajo"), LEFT("Izquierda"), RIGHT("Derecha"), OK("OK"), BACK("Atrás")
+    SOURCE("Fuente"), MENU("Menú"), UP("Arriba"), DOWN("Abajo"), LEFT("Izquierda"), RIGHT("Derecha"), OK("OK"), BACK("Atrás")
 }
 
 internal interface TvProfile {
@@ -27,7 +27,7 @@ internal object SharpLe661u : TvProfile {
     private val commands = mapOf(
         TvKey.POWER_ON to "POWR1   ", TvKey.STANDBY to "POWR0   ",
         TvKey.VOL_UP to "RCKY33  ", TvKey.VOL_DOWN to "RCKY32  ", TvKey.MUTE to "RCKY31  ",
-        TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
+        TvKey.SOURCE to "RCKY36  ", TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
         TvKey.UP to "RCKY41  ", TvKey.DOWN to "RCKY42  ",
         TvKey.LEFT to "RCKY43  ", TvKey.RIGHT to "RCKY44  ", TvKey.OK to "RCKY40  ",
     )
