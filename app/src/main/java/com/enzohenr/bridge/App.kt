@@ -26,6 +26,9 @@ object App {
         private set
     /** Carpeta para la TV: archivos que Bridge puede entregarle a un aparato de la casa. */
     lateinit var fileShare: FileShare
+
+    /** Escucha de búsquedas SSDP en el Wi-Fi (solo escucha). */
+    lateinit var netListen: NetListen
         private set
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
@@ -57,6 +60,7 @@ object App {
         devices.get("loop:prueba")?.let { devices.forget(it.id) }
 
         fileShare = FileShare(File(dir, "compartir"), log = { EventLog.add("info", it) })
+        netListen = NetListen(log = { EventLog.add("info", it) })
         val d = Dispatcher(devices, catalog)
         d.register(SysTransport({ statusProvider?.invoke() ?: JSONObject().put("puente", "apagado") }, d, devices, catalog))
         d.register(RfcommTransport(app) { id, e -> d.observe(id, e) })

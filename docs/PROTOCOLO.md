@@ -110,6 +110,8 @@ y ni siquiera se anota. El celular usa su red Wi-Fi aunque los datos móviles es
 | net | share | interactuar | `dev` = el aparato que descarga. `args: {"name":"neo.jpg","minutes":10,"corta":true}` (1–120). Con `corta` la clave es de 4 letras, para escribirla con el control. Con `"name":"*"` la clave abre cualquier archivo de la carpeta (sesión de pruebas: solo cambia el final de la dirección). Devuelve `url` y `para_escribir` (`http://<ip del celular>:<puerto>/<clave>/neo.jpg`) para dársela al aparato, p. ej. con `http` a un reproductor DLNA |
 | net | reports | general | `args: {"max":100,"clear":false}`. Lo que reportaron las páginas compartidas con `GET /<clave>/_r?t=<texto>` (solo desde la IP autorizada) |
 | net | unshare | general | Deja de compartir todo y apaga el servidor |
+| net | listen | general | `args: {"s":60}` (10–120) o `{"detener":true}`. Escucha las búsquedas SSDP (M-SEARCH) de otros aparatos en el Wi-Fi, por ejemplo un Echo al descubrir dispositivos. **Solo escucha**: no responde ni anuncia nada y se apaga sola |
+| net | heard | general | Lo escuchado en la última escucha: por aparato y tipo buscado (`st`, `que_busca`, `veces`, `mx`, `user_agent`) y si sigue escuchando |
 
 Resguardos de red (`NetGuard` en `NetTools.kt`): rutas, cuerpos y mensajes con palabras de actualizar o resetear
 (firmware, upgrade, factory, reset, update, ota, wipe, flash, format, recovery, reboot, restore) responden `BLOQUEADO`;

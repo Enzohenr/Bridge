@@ -34,6 +34,8 @@ import javax.net.ssl.X509TrustManager
  *  escuchar:    info, ports, get, open, read, close      → ficha, puertos comunes, pedir páginas (GET),
  *                                                          conectarse a un puerto y oír lo que manda
  *  interactuar: write, udp, http                         → enviar bytes por TCP/UDP; peticiones HTTP con cuerpo
+ *  escuchar quién busca (general): listen, heard → anota las búsquedas SSDP de otros aparatos (p. ej. un Echo)
+ *               sin responder ni anunciar nada ([NetListen])
  *  archivos:    put, files, drop, unshare (generales) y share (interactuar con el aparato que lo descarga)
  *               → subir un archivo al teléfono y dejar que UN aparato lo descargue por HTTP un rato ([FileShare])
  *
@@ -43,8 +45,8 @@ import javax.net.ssl.X509TrustManager
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
     override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
-        "put", "files", "drop", "share", "unshare", "reports")
-    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports")
+        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard")
+    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard")
     override val listenOps = setOf("info", "ports", "get", "open", "read", "close")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
@@ -93,10 +95,12 @@ class NetTransport(private val ctx: Context) : Transport {
             "drop" -> return fileShare.drop(cmd.args)
             "unshare" -> return fileShare.unshare()
             "reports" -> return fileShare.reports(cmd.args.optInt("max", 100), cmd.args.optBoolean("clear", false))
+            "heard" -> return heard()
         }
         val net = wifiNetwork() ?: return Reply(Reply.ERROR, msg = "el celular no está conectado a un Wi-Fi")
         if (cmd.op == "local") return local(net)
         if (cmd.op == "discover") return discover(net, cmd.args.optLong("ms", 4000).coerceIn(1500, 10_000))
+        if (cmd.op == "listen") return listen(net, cmd.args)
         val ip = cmd.dev!!.trim()
         NetGuard.refuseAddress(ip)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
         return when (cmd.op) {
@@ -183,6 +187,58 @@ class NetTransport(private val ctx: Context) : Transport {
             msg = "${out.size} aparato(s) en la red; quedan como Bloqueado",
             found = out,
         )
+    }
+
+    // ---------- escuchar quién busca (general): solo escucha ----------
+
+    private val netListen: NetListen get() = App.netListen
+
+    private fun nameOf(ip: String): String = App.devices.get(Device.id("net", ip))?.displayName.orEmpty()
+
+    /**
+     * args: {"s":60} empieza a escuchar las búsquedas SSDP del Wi-Fi durante s segundos (10–120);
+     * {"detener":true} la detiene. Nunca responde ni anuncia nada: el socket solo recibe.
+     */
+    private fun listen(net: Network, args: JSONObject): Reply {
+        if (args.optBoolean("detener", false)) {
+            netListen.stop()
+            return Reply(Reply.OK, netListen.toJson(::nameOf), msg = "escucha detenida")
+        }
+        if (netListen.running) {
+            return Reply(Reply.OK, netListen.toJson(::nameOf), msg = "ya estaba escuchando; quedan ${netListen.secondsLeft} s")
+        }
+        val seconds = args.optInt("s", NetListen.DEFAULT_SECONDS).coerceIn(NetListen.MIN_SECONDS, NetListen.MAX_SECONDS)
+        val lock = (ctx.applicationContext.getSystemService(WifiManager::class.java))?.createMulticastLock("bridge-escucha")?.apply {
+            setReferenceCounted(false)
+            try { acquire() } catch (_: Exception) { }
+        }
+        val socket = try {
+            val iface = cm.getLinkProperties(net)?.interfaceName?.let { NetworkInterface.getByName(it) }
+            MulticastSocket(null).apply {
+                reuseAddress = true
+                bind(InetSocketAddress(NetListen.PORT))
+                joinGroup(InetSocketAddress(InetAddress.getByName(NetListen.GROUP), NetListen.PORT), iface)
+            }
+        } catch (e: Exception) {
+            try { lock?.release() } catch (_: Exception) { }
+            return Reply(Reply.ERROR, msg = "no pude escuchar el puerto ${NetListen.PORT}: ${e.javaClass.simpleName}: ${e.message}")
+        }
+        if (!netListen.start(socket, seconds) { try { lock?.release() } catch (_: Exception) { } }) {
+            try { lock?.release() } catch (_: Exception) { }
+            return Reply(Reply.OK, netListen.toJson(::nameOf), msg = "ya estaba escuchando")
+        }
+        return Reply(Reply.OK, netListen.toJson(::nameOf),
+            msg = "escuchando $seconds s (solo escucha: no responde ni anuncia nada). Usa \"heard\" para ver quién buscó")
+    }
+
+    private fun heard(): Reply {
+        val rows = netListen.list()
+        val msg = when {
+            netListen.running -> "escuchando; quedan ${netListen.secondsLeft} s · ${rows.size} búsqueda(s) distinta(s)"
+            rows.isEmpty() -> "nadie buscó en la última escucha (o no se ha escuchado)"
+            else -> "${rows.size} búsqueda(s) distinta(s) de ${rows.map { it.ip }.distinct().size} aparato(s)"
+        }
+        return Reply(Reply.OK, netListen.toJson(::nameOf), msg = msg)
     }
 
     private fun seenFor(found: HashMap<String, Seen>, ip: String): Seen? {
@@ -525,6 +581,7 @@ class NetTransport(private val ctx: Context) : Transport {
         val all = synchronized(links) { links.keys.toList() }
         for (ip in all) close(ip)
         fileShare.close()
+        netListen.stop()
     }
 
     /** args: {"name":"neo.jpg","minutes":10,"corta":true} → dirección que solo [ip] puede descargar, por un rato. */
