@@ -34,14 +34,17 @@ import javax.net.ssl.X509TrustManager
  *  escuchar:    info, ports, get, open, read, close      → ficha, puertos comunes, pedir páginas (GET),
  *                                                          conectarse a un puerto y oír lo que manda
  *  interactuar: write, udp, http                         → enviar bytes por TCP/UDP; peticiones HTTP con cuerpo
+ *  archivos:    put, files, drop, unshare (generales) y share (interactuar con el aparato que lo descarga)
+ *               → subir un archivo al teléfono y dejar que UN aparato lo descargue por HTTP un rato ([FileShare])
  *
  * Resguardos ([NetGuard]): solo IPs de la red local (nunca internet ni nombres), lista corta de puertos,
  * nada que hable de actualizar firmware, resetear o borrar, tamaños máximos y pausas entre intentos.
  */
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
-    override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http")
-    override val generalOps = setOf("discover", "local")
+    override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
+        "put", "files", "drop", "share", "unshare")
+    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare")
     override val listenOps = setOf("info", "ports", "get", "open", "read", "close")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
@@ -80,7 +83,18 @@ class NetTransport(private val ctx: Context) : Transport {
 
     private val links = HashMap<String, Link>()
 
+    /** Archivos para entregar a un aparato (solo los subidos con put; nunca carpetas del teléfono). */
+    private val fileShare by lazy {
+        FileShare(java.io.File(ctx.cacheDir, "compartir"), log = { EventLog.add("info", it) })
+    }
+
     override fun handle(cmd: Command): Reply {
+        when (cmd.op) {
+            "put" -> return fileShare.put(cmd.args)
+            "files" -> return fileShare.files()
+            "drop" -> return fileShare.drop(cmd.args)
+            "unshare" -> return fileShare.unshare()
+        }
         val net = wifiNetwork() ?: return Reply(Reply.ERROR, msg = "el celular no está conectado a un Wi-Fi")
         if (cmd.op == "local") return local(net)
         if (cmd.op == "discover") return discover(net, cmd.args.optLong("ms", 4000).coerceIn(1500, 10_000))
@@ -96,6 +110,7 @@ class NetTransport(private val ctx: Context) : Transport {
             "close" -> { close(ip); Reply(Reply.OK, msg = "conexión cerrada") }
             "write" -> write(net, ip, cmd.args)
             "udp" -> udp(net, ip, cmd.args)
+            "share" -> share(net, ip, cmd.args)
             else -> Reply(Reply.MAL_FORMADO, msg = "op desconocida: ${cmd.op}")
         }
     }
@@ -507,6 +522,14 @@ class NetTransport(private val ctx: Context) : Transport {
     override fun closeAll() {
         val all = synchronized(links) { links.keys.toList() }
         for (ip in all) close(ip)
+        fileShare.close()
+    }
+
+    /** args: {"name":"neo.jpg","minutes":10} → dirección que solo [ip] puede descargar, por un rato. */
+    private fun share(net: Network, ip: String, args: JSONObject): Reply {
+        val bind = cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address }?.address
+            ?: return Reply(Reply.ERROR, msg = "el celular no tiene IPv4 en el Wi-Fi")
+        return fileShare.share(args.optString("name", ""), ip, bind, args.optInt("minutes", FileShare.DEFAULT_MINUTES))
     }
 
     // ---------- interactuar ----------
