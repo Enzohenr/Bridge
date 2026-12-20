@@ -31,9 +31,12 @@ class FileShare(
     private val log: (String) -> Unit = {},
 ) {
     companion object {
+        /** Tope de lo que se sube por el buzón (en partes). */
         const val MAX_FILE = 8 * 1024 * 1024
+        /** Tope de lo que se agrega desde el propio teléfono (fotos y videos pesan más). */
+        const val MAX_IMPORT = 1024L * 1024 * 1024
         const val MAX_PARTS = 200
-        const val MAX_FILES = 10
+        const val MAX_FILES = 30
         const val MAX_MINUTES = 30
         const val DEFAULT_MINUTES = 10
 
@@ -57,6 +60,26 @@ class FileShare(
         }
 
         fun typeOf(name: String): String? = TYPES[name.substringAfterLast('.', "").lowercase()]
+
+        private val EXT_BY_TYPE = mapOf(
+            "image/jpeg" to "jpg", "image/png" to "png", "audio/mpeg" to "mp3",
+            "audio/mp4" to "m4a", "video/mp4" to "mp4", "text/html" to "html",
+        )
+
+        /**
+         * Nombre seguro a partir del nombre que muestra el teléfono (p. ej. "Foto 1 (2).JPG" → "Foto-1-2.JPG").
+         * Si no trae una extensión admitida se usa la del tipo; null si el tipo no se admite.
+         */
+        fun safeName(display: String?, mime: String?): String? {
+            val raw = (display ?: "").substringAfterLast('/').trim()
+            var base = raw.substringBeforeLast('.', raw)
+            var ext = raw.substringAfterLast('.', "").lowercase()
+            if (ext !in TYPES) { ext = EXT_BY_TYPE[(mime ?: "").substringBefore(';').trim().lowercase()] ?: return null; base = raw }
+            base = base.replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-', '.', '_').take(56).ifEmpty { "archivo" }
+            if (!base.first().isLetterOrDigit()) base = "a$base"
+            val name = "$base.$ext"
+            return name.takeIf { refuseName(it) == null } ?: "archivo.$ext"
+        }
 
         fun sha256(f: File): String = f.inputStream().use { s ->
             val md = MessageDigest.getInstance("SHA-256")
@@ -132,6 +155,45 @@ class FileShare(
         return Reply(Reply.OK, JSONObject().put("name", name).put("bytes", dest.length()).put("sha256", got).put("listo", true))
     }
 
+    /**
+     * Agrega un archivo desde el teléfono (Compartir con Bridge o Agregar). Nunca lee una carpeta:
+     * solo el contenido que el usuario eligió. Si el nombre ya existe, agrega -2, -3…
+     */
+    fun importFile(display: String?, mime: String?, input: InputStream): Reply {
+        val name0 = safeName(display, mime) ?: return Reply(Reply.MAL_FORMADO, msg = "tipo no admitido (sirve: ${TYPES.keys.joinToString()})")
+        synchronized(this) { if (list().size >= MAX_FILES) return Reply(Reply.ERROR, msg = "ya hay $MAX_FILES archivos; borra alguno") }
+        val tmp = File(dir, ".importando-${System.nanoTime()}")
+        var total = 0L
+        try {
+            tmp.outputStream().use { o ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf); if (n < 0) break
+                    total += n
+                    if (total > MAX_IMPORT) { o.close(); tmp.delete(); return Reply(Reply.MAL_FORMADO, msg = "archivo de más de ${MAX_IMPORT / 1024 / 1024} MB") }
+                    o.write(buf, 0, n)
+                }
+            }
+        } catch (e: Exception) {
+            tmp.delete(); return Reply(Reply.ERROR, msg = "no se pudo copiar: ${e.message}")
+        }
+        synchronized(this) {
+            var name = name0
+            var i = 2
+            while (fileOf(name).exists()) { name = name0.substringBeforeLast('.') + "-$i." + name0.substringAfterLast('.'); i++ }
+            if (refuseName(name) != null || !tmp.renameTo(fileOf(name))) { tmp.delete(); return Reply(Reply.ERROR, msg = "no se pudo guardar") }
+            log("agregado a la carpeta: $name ($total bytes)")
+            return Reply(Reply.OK, JSONObject().put("name", name).put("bytes", total))
+        }
+    }
+
+    /** Lo compartido ahora con cada archivo (para mostrarlo en la app). */
+    @Synchronized
+    fun activeShares(): Map<String, List<String>> {
+        expire()
+        return shares.values.groupBy({ it.name }, { it.token })
+    }
+
     @Synchronized
     fun list(): List<File> = dir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") && refuseName(it.name) == null }
         ?.sortedBy { it.name }.orEmpty()
@@ -141,7 +203,7 @@ class FileShare(
         expire()
         val arr = JSONArray()
         for (f in list()) {
-            arr.put(JSONObject().put("name", f.name).put("bytes", f.length()).put("tipo", typeOf(f.name)).put("sha256", sha256(f))
+            arr.put(JSONObject().put("name", f.name).put("bytes", f.length()).put("tipo", typeOf(f.name)).put("sha256", if (f.length() <= MAX_FILE) sha256(f) else "(archivo grande)")
                 .put("compartido", JSONArray(shares.values.filter { it.name == f.name }.map {
                     JSONObject().put("para", it.allowed).put("vence_en_s", (it.until - now()) / 1000).put("descargas", it.hits)
                 })))

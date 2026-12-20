@@ -41,3 +41,14 @@ el cambio no se aplica hasta pulsar Guardar. Cancelar conserva el permiso actual
 - **LG webOS:** [LG documenta una API para apps webOS](https://webostv.developer.lge.com/develop/references/tv-device-information), no una API local equivalente para un cliente Android. Por ahora, [información de la TV desde Ajustes](https://www.lg.com/uk/support/product-support/troubleshoot/help-library/cs-CT00008333-20155142874293/).
 - **Samsung:** [Acerca de esta TV](https://www.samsung.com/in/support/tv-audio-video/how-to-find-your-samsung-smart-tvs-model-number/) permite registrar ambos valores a mano. Evaluar SmartThings aparte: requeriría consentimiento de cuenta, y hay que confirmar qué datos devuelve para cada familia. No se presupone una consulta LAN de firmware.
 - Un paquete oficial o su manifiesto puede documentar compatibilidad y versión del archivo, no la versión instalada. No se leen archivos internos de la TV.
+
+## Carpeta para la TV (0.8.3)
+Inicio → **Carpeta para la TV**. Se llena con «Compartir con Bridge» desde la galería, el gestor de archivos u otra
+app, o con **Agregar**. Acepta jpg, png, mp4, mp3, m4a y html. Es una carpeta privada de Bridge: nunca muestra ni
+sirve carpetas del teléfono, y borrar ahí no toca los originales.
+
+**Lanzar** comparte el archivo con la TV que está en Interactuar (si hay varias, pregunta cuál) por 30 minutos y
+muestra en grande una dirección corta, como `192.168.1.90:8080/k7m2/p.html`, para escribirla en el navegador de
+la TV. Solo esa TV la puede abrir. Cada lanzamiento y cada descarga quedan en el Registro y en el catálogo de la TV.
+**Dejar de compartir** apaga el servidor al tiro. El envío directo a pantalla por DLNA sigue en prueba: la Sharp
+rechaza hoy la orden SetAVTransportURI (ver buzón #6), así que por ahora se abre desde el navegador de la TV.

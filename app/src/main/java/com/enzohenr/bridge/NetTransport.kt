@@ -84,9 +84,7 @@ class NetTransport(private val ctx: Context) : Transport {
     private val links = HashMap<String, Link>()
 
     /** Archivos para entregar a un aparato (solo los subidos con put; nunca carpetas del teléfono). */
-    private val fileShare by lazy {
-        FileShare(java.io.File(ctx.cacheDir, "compartir"), log = { EventLog.add("info", it) })
-    }
+    private val fileShare: FileShare get() = App.fileShare
 
     override fun handle(cmd: Command): Reply {
         when (cmd.op) {
@@ -126,6 +124,9 @@ class NetTransport(private val ctx: Context) : Transport {
             it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
         } == true
     }
+
+    private fun wifiIpv4(net: Network): InetAddress? =
+        cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address }?.address
 
     private fun localAddress(net: Network): Pair<String, Int>? =
         cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address }
@@ -527,8 +528,7 @@ class NetTransport(private val ctx: Context) : Transport {
 
     /** args: {"name":"neo.jpg","minutes":10,"corta":true} → dirección que solo [ip] puede descargar, por un rato. */
     private fun share(net: Network, ip: String, args: JSONObject): Reply {
-        val bind = cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address }?.address
-            ?: return Reply(Reply.ERROR, msg = "el celular no tiene IPv4 en el Wi-Fi")
+        val bind = wifiIpv4(net) ?: return Reply(Reply.ERROR, msg = "el celular no tiene IPv4 en el Wi-Fi")
         return fileShare.share(args.optString("name", ""), ip, bind, args.optInt("minutes", FileShare.DEFAULT_MINUTES),
             short = args.optBoolean("corta", false))
     }

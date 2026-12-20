@@ -2,7 +2,10 @@ package com.enzohenr.bridge
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -19,6 +22,7 @@ import com.enzohenr.bridge.ui.Glyph
 import com.enzohenr.bridge.ui.LogTab
 import com.enzohenr.bridge.ui.SettingsTab
 import com.enzohenr.bridge.ui.Tab
+import com.enzohenr.bridge.ui.TvFolder
 import com.enzohenr.bridge.ui.Ui
 
 /** Pantalla principal: encabezado, barra de pestañas y el contenido de la pestaña elegida. */
@@ -142,6 +146,7 @@ class MainActivity : Activity() {
         val restoredTab = savedInstanceState?.getInt("ui_tab", SETTINGS)
         select(restoredTab?.takeIf { it in tabs.indices } ?: if (settings.hasToken) HOME else SETTINGS)
         if (savedInstanceState != null) return
+        handleShared(intent)
 
         // Permisos de Android: notificaciones y "Dispositivos cercanos" (Bluetooth)
         val wanted = ArrayList<String>()
@@ -152,6 +157,58 @@ class MainActivity : Activity() {
         }
         val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShared(intent)
+    }
+
+    /** «Compartir con Bridge» desde otra app: copia lo elegido a la Carpeta para la TV. */
+    @Suppress("DEPRECATION")
+    private fun handleShared(i: Intent?) {
+        val uris = when (i?.action) {
+            Intent.ACTION_SEND -> listOfNotNull(i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            Intent.ACTION_SEND_MULTIPLE -> i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+            else -> return
+        }
+        if (uris.isEmpty()) { ui.toast("No llegó ningún archivo"); return }
+        importUris(uris)
+    }
+
+    @Deprecated("Selector de archivos de la Carpeta para la TV")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != TvFolder.REQ_ADD || resultCode != RESULT_OK || data == null) return
+        val uris = ArrayList<Uri>()
+        data.data?.let { uris += it }
+        data.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { if (it !in uris) uris += it } }
+        importUris(uris)
+    }
+
+    private fun importUris(uris: List<Uri>) {
+        select(HOME)
+        ui.toast("Copiando ${uris.size} archivo(s) a la Carpeta para la TV…")
+        Thread {
+            val msgs = ArrayList<String>()
+            for (u in uris) {
+                val name = try {
+                    contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                } catch (_: Exception) { null } ?: u.lastPathSegment
+                val type = try { contentResolver.getType(u) } catch (_: Exception) { null }
+                val r = try {
+                    contentResolver.openInputStream(u)?.use { App.fileShare.importFile(name, type, it) }
+                } catch (e: Exception) { Reply(Reply.ERROR, msg = e.message) } ?: Reply(Reply.ERROR, msg = "no se pudo abrir")
+                if (!r.ok) msgs += "${name ?: "archivo"}: ${r.msg ?: r.code}"
+            }
+            runOnUiThread {
+                ui.toast(if (msgs.isEmpty()) "Listo: ya está en la Carpeta para la TV" else msgs.joinToString("\n"))
+                home.refresh()
+            }
+        }.start()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -153,4 +153,23 @@ class FileShareTest {
         assertEquals("<html><body>hola</body></html>", String(body))
         fs.close()
     }
+
+    @Test fun nombresDesdeElTelefono() {
+        assertEquals("Foto-1-2.jpg", FileShare.safeName("Foto 1 (2).JPG", "image/jpeg"))
+        assertEquals("IMG_2026.jpg", FileShare.safeName("IMG_2026", "image/jpeg"))
+        assertEquals("menu.html", FileShare.safeName("menu.html", null))
+        assertEquals("a-dot.mp4", FileShare.safeName("-dot.mp4", "video/mp4"))
+        assertNull(FileShare.safeName("script.sh", "text/x-sh"))
+        assertNull(FileShare.safeName("doc.pdf", "application/pdf"))
+        assertEquals("archivo.jpg", FileShare.safeName("firmware.jpg", "image/jpeg"))
+    }
+
+    @Test fun agregarDesdeElTelefono() {
+        val fs = FileShare(tmp())
+        assertEquals(Reply.OK, fs.importFile("Mi foto.jpg", "image/jpeg", "abc".toByteArray().inputStream()).code)
+        val r2 = fs.importFile("Mi foto.jpg", "image/jpeg", "def".toByteArray().inputStream())
+        assertEquals("Mi-foto-2.jpg", (r2.data as JSONObject).getString("name"))
+        assertEquals(Reply.MAL_FORMADO, fs.importFile("x.pdf", "application/pdf", "x".toByteArray().inputStream()).code)
+        assertEquals(listOf("Mi-foto-2.jpg", "Mi-foto.jpg"), fs.list().map { it.name })
+    }
 }
