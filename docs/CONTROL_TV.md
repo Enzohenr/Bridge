@@ -12,3 +12,5 @@ QA: `gradle testDebugUnitTest`. En el celular, abrir la demo y revisar el layout
 Prueba presencial 2026-12-20: la Sharp confirmó por transporte y Enzo vio las cuatro flechas y OK funcionando (sin modificar ajustes). La prueba de las teclas precede a esta actualización de la interfaz; no equivale a probar la APK actualizada en un teléfono.
 
 El mando usa una cruceta compacta con OK al centro, encendido/Fuente/reposo arriba y volumen/silencio abajo. La revisión 2 de la APK de prueba instala encima de «Bridge · Prueba mando» con el mismo ID y certificado; no toca Bridge oficial ni recupera la configuración de otras APK.
+
+Prueba visual v3: panel oscuro con la paleta activa de Bridge, cruceta en un aro, Fuente arriba y balancín de volumen abajo. Se conservan los controles de energía explícitos de v2: todavía no hay evidencia de que una tecla única despierte esta Sharp de forma fiable cuando su Wi-Fi deja de responder en reposo. No hay sondeo de energía ni órdenes nuevas, y el mando no ejecuta nada al abrir. Verificar la apariencia y los controles usando primero la demo (sin red), antes de repetir una prueba con la TV.
