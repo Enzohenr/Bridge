@@ -67,6 +67,8 @@ class AlexaBridgeTest {
         assertEquals(200, r.status)
         assertTrue("<friendlyName>Tele &amp; &lt;living&gt;</friendlyName>" in r.body)
         assertTrue("urn:Belkin:device:controllee:1" in r.body)
+        bridge.handle(AlexaBridge.Request("GET", "/setup.xml", emptyMap(), ""), 49401, "192.168.1.97")
+        assertEquals(1, logs.count { "pidió la ficha" in it })
         assertEquals(200, bridge.handle(AlexaBridge.Request("GET", "/eventservice.xml", emptyMap(), ""), 49401, "192.168.1.97").status)
         assertEquals(404, bridge.handle(AlexaBridge.Request("GET", "/otra", emptyMap(), ""), 49401, "192.168.1.97").status)
         assertEquals(403, bridge.handle(AlexaBridge.Request("GET", "/setup.xml", emptyMap(), ""), 49401, "8.8.8.8").status)

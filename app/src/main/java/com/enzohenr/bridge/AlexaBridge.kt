@@ -233,7 +233,10 @@ class AlexaBridge(
         val d = deviceOn(port) ?: return Response(404, "text/plain", "sin aparato")
         val path = req.path.substringBefore('?')
         return when {
-            req.method == "GET" && path == "/setup.xml" -> Response(200, "text/xml", setupXml(d, stateOf(d.kind)))
+            req.method == "GET" && path == "/setup.xml" -> {
+                noteFetch(d, srcIp)
+                Response(200, "text/xml", setupXml(d, stateOf(d.kind)))
+            }
             req.method == "GET" && path == "/eventservice.xml" -> Response(200, "text/xml", EVENT_XML)
             req.method == "POST" && path == "/upnp/control/basicevent1" -> control(d, req, srcIp)
             else -> Response(404, "text/plain", "no existe")
@@ -256,6 +259,16 @@ class AlexaBridge(
             }
             else -> Response(400, "text/plain", "acción desconocida")
         }
+    }
+
+    private val fetched = HashMap<String, Long>()
+
+    /** Anota (máx. una vez por minuto por aparato) que el Echo pidió la ficha: así se ve si lo está agregando. */
+    private fun noteFetch(d: AlexaDevice, srcIp: String) {
+        val now = clock()
+        val key = "$srcIp ${d.kind.key}"
+        val first = synchronized(fetched) { (fetched.put(key, now) ?: 0L) < now - 60_000 }
+        if (first) log("Alexa: $srcIp pidió la ficha de «${d.name}»")
     }
 
     private fun note(d: AlexaDevice, on: Boolean, srcIp: String, ok: Boolean) {
@@ -381,4 +394,5 @@ class AlexaBridge(
         .put("puertos", JSONArray(ports))
         .put("aparatos", JSONArray(devices().map { it.toJson().put("puerto", it.kind.port).put("estado", stateOf(it.kind)) }))
         .put("ultimas_ordenes", synchronized(recent) { JSONArray(recent.toList()) })
+        .put("fichas_pedidas", synchronized(fetched) { JSONArray(fetched.keys.sorted()) })
 }
