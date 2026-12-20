@@ -238,6 +238,11 @@ class DevicesTab(
             detailPage.addView(ui.card(
                 ui.text(23f, bold = true, s = displayName(active)),
                 ui.hint(status(active, connected[active.id] == true)),
+                ui.secondary("Renombrar") { rename(active) }.apply {
+                    layoutParams = LinearLayout.LayoutParams(-2, -2)
+                    minHeight = ui.dp(48)
+                    minimumHeight = ui.dp(48)
+                },
             ))
             detailPage.addView(detail(active))
             return
@@ -279,7 +284,7 @@ class DevicesTab(
         }
     }
 
-    private fun displayName(d: Device) = d.name.ifBlank { d.kind.ifBlank { "Aparato sin nombre" } }
+    private fun displayName(d: Device) = d.displayName
 
     private fun status(d: Device, connected: Boolean): String {
         val transport = when (d.transport) { "net" -> "Wi-Fi"; "rfcomm", "ble" -> "Bluetooth"; else -> "Local" }
@@ -342,9 +347,35 @@ class DevicesTab(
         )
     }
 
+    private fun rename(d: Device) {
+        val detected = d.name.ifBlank { "Sin nombre detectado" }
+        val field = ui.field(d.alias, "Ej. Tele del living")
+        field.setSelection(field.text.length)
+        val layout = ui.column(
+            ui.hint("Nombre detectado: $detected"),
+            ui.label("Alias en Bridge (hasta ${Device.MAX_ALIAS_CODE_POINTS} caracteres)"),
+            field,
+        ).apply { setPadding(ui.dp(24), ui.dp(8), ui.dp(24), 0) }
+
+        fun save(value: String) {
+            if (demo) d.alias = Device.cleanAlias(value) else if (!App.devices.setAlias(d.id, value)) {
+                ui.toast("Ese aparato ya no está en Bridge.")
+            }
+            refreshList()
+        }
+
+        val dialog = AlertDialog.Builder(ui.a)
+            .setTitle("Renombrar aparato")
+            .setView(layout)
+            .setPositiveButton("Guardar") { _, _ -> save(field.text.toString()) }
+            .setNegativeButton("Cancelar", null)
+        if (d.alias.isNotEmpty()) dialog.setNeutralButton("Restaurar nombre") { _, _ -> save("") }
+        dialog.show()
+    }
+
     private fun forget(d: Device) {
         AlertDialog.Builder(ui.a)
-            .setTitle("Olvidar ${d.name.ifBlank { d.id }}")
+            .setTitle("Olvidar ${displayName(d)}")
             .setMessage("Se quita de la lista de Bridge y vuelve a Bloqueado si aparece de nuevo. Su catálogo se conserva. No se desempareja del celular.")
             .setPositiveButton("Olvidar") { _, _ ->
                 App.devices.forget(d.id)
@@ -372,7 +403,7 @@ class DevicesTab(
             setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
         }
         AlertDialog.Builder(ui.a)
-            .setTitle("Catálogo: ${d.name.ifBlank { d.id }}")
+            .setTitle("Catálogo: ${displayName(d)}")
             .setView(ScrollView(ui.a).apply { addView(tv) })
             .setPositiveButton("Cerrar", null)
             .show()

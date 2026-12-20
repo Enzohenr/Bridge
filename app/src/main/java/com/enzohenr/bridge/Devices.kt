@@ -28,22 +28,34 @@ class Device(
     var vendor: String = "",
     var model: String = "",
     var firmware: String = "",
+    var alias: String = "",
 ) {
     val transport: String get() = id.substringBefore(":")
     val address: String get() = id.substringAfter(":")
+    val displayName: String get() = alias.ifBlank { name.ifBlank { kind.ifBlank { "Aparato sin nombre" } } }
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("nombre", name).put("nivel", level.name)
         .put("tipo", kind).put("fabricante", vendor).put("modelo", model).put("firmware", firmware)
         .put("visto_primero", firstSeen).put("visto_ultimo", lastSeen)
+        .apply { if (alias.isNotEmpty()) put("alias", alias) }
 
     companion object {
+        const val MAX_ALIAS_CODE_POINTS = 48
+
+        fun cleanAlias(input: String): String {
+            val oneLine = input.map { if (it.isWhitespace() || it.isISOControl()) ' ' else it }
+                .joinToString("").replace(Regex(" +"), " ").trim()
+            val length = oneLine.codePointCount(0, oneLine.length)
+            return oneLine.substring(0, oneLine.offsetByCodePoints(0, minOf(length, MAX_ALIAS_CODE_POINTS))).trimEnd()
+        }
+
         fun id(transport: String, address: String) = "$transport:$address"
 
         fun fromJson(o: JSONObject) = Device(
             o.getString("id"), o.optString("nombre", ""), Level.parse(o.optString("nivel")),
             o.optLong("visto_primero"), o.optLong("visto_ultimo"),
-            o.optString("tipo", ""), o.optString("fabricante", ""), o.optString("modelo", ""), o.optString("firmware", "")
+            o.optString("tipo", ""), o.optString("fabricante", ""), o.optString("modelo", ""), o.optString("firmware", ""), cleanAlias(o.optString("alias", ""))
         )
     }
 }
@@ -113,6 +125,20 @@ class Devices(private val file: File?) {
             }
         }
         save()
+    }
+
+    /** Nombre local de presentación. No modifica identidad, perfil ni permisos. */
+    fun setAlias(id: String, alias: String): Boolean {
+        val changed = synchronized(this) {
+            val device = map[id] ?: return false
+            val clean = Device.cleanAlias(alias)
+            if (device.alias == clean) false else {
+                device.alias = clean
+                true
+            }
+        }
+        if (changed) save()
+        return true
     }
 
     /** SOLO desde la pantalla del celular. */

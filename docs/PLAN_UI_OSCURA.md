@@ -58,3 +58,11 @@ la versión anterior para saltarse una incompatibilidad de firma.
 Controles locales: fuentes Kotlin compiladas contra Android 35, recursos enlazados
 con AAPT2 y 39 pruebas JUnit aprobadas (incluye dos de evidencia). Esto no
 certifica la firma ni sustituye la prueba visual en Android.
+
+## Alias locales de aparatos
+
+Desde **Aparatos → ficha → Renombrar**, guardar un alias (por ejemplo, «Tele del
+living»). Se conserva al cerrar y volver a buscar. **Restaurar nombre** borra el
+alias y vuelve a mostrar el último nombre detectado. No cambia el ID, el nombre
+anunciado, el modelo, el permiso ni el buzón. Los alias de la vista de ejemplo
+son solo de memoria. Verificar edición, reinicio, redetección y restauración.

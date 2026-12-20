@@ -31,4 +31,35 @@ class DevicesTest {
         assertEquals("1.2", d.get("rfcomm:AA")!!.firmware)
         assertEquals("JBL", d.get("rfcomm:AA")!!.vendor) // lo no indicado no cambia
     }
+
+    @Test fun aliasPersistsAndDiscoveryDoesNotOverwriteIt() {
+        val file = kotlin.io.path.createTempFile("bridge-devices", ".json").toFile()
+        try {
+            val id = "net:demo"
+            val first = Devices(file)
+            first.seen(id, "Genérico")
+            first.setLevel(id, Level.ESCUCHAR)
+            first.setInfo(id, model = "Modelo original")
+            assertTrue(first.setAlias(id, "  Tele  del living  "))
+            first.seen(id, "Nombre descubierto")
+            val restored = Devices(file)
+            val d = restored.get(id)!!
+            assertEquals("Tele del living", d.displayName)
+            assertEquals("Nombre descubierto", d.name)
+            assertEquals("Modelo original", d.model)
+            assertEquals(Level.ESCUCHAR, d.level)
+            assertTrue(restored.setAlias(id, "   "))
+            assertEquals("Nombre descubierto", Devices(file).get(id)!!.displayName)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun legacyNamesAndUnicodeAliases() {
+        val legacy = org.json.JSONObject().put("id", "net:demo").put("nombre", "Tele")
+        assertEquals("Tele", Device.fromJson(legacy).displayName)
+        assertEquals("Sala TV", Device.cleanAlias(" Sala\nTV "))
+        assertEquals("📺".repeat(48), Device.cleanAlias("📺".repeat(50)))
+        assertEquals(false, Devices(null).setAlias("net:no-existe", "Otro"))
+    }
 }
