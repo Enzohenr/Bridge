@@ -7,14 +7,14 @@ Rojo para detener el puente. Botones compactos, con objetivos táctiles de al me
 
 ## Pasos
 
-- [ ] Navegación inferior: Inicio, Aparatos, Registro y Ajustes. Mantener «Cortar todo»
+- [x] Navegación inferior: Inicio, Aparatos, Registro y Ajustes. Mantener «Cortar todo»
   accesible en todas las pantallas con el puente activo.
-- [ ] Aparatos: una entrada «Buscar», filtros Todos / Wi-Fi / Bluetooth, disponibilidad
+- [x] Aparatos: una entrada «Buscar», filtros Todos / Wi-Fi / Bluetooth, disponibilidad
   separada del permiso. No interpretar un registro histórico como conexión activa.
-- [ ] Ficha: validar el recorrido con una Sharp de ejemplo, en una ficha reutilizable.
+- [x] Ficha: validar el recorrido con una Sharp de ejemplo, en una ficha reutilizable.
   Mostrar permiso, evidencia disponible («Consultado», «Orden aceptada» o
-  «Verificado» solo cuando corresponda), «Explorar» contextual y «Avanzado» plegado.
-- [ ] Reutilizar catálogo, registro y permisos guardados. Sin autodetección al abrir
+  «Verificado» solo cuando corresponda), «Explorar registro» contextual y «Avanzado» plegado.
+- [x] Reutilizar catálogo, registro y permisos guardados. Sin autodetección al abrir
   una ficha, sin cambios de permisos por navegar y sin modificar transportes, protocolos,
   el buzón ni el servicio. No añadir nuevas acciones sobre dispositivos.
 - [ ] Probar con datos de ejemplo (sin token, sin permisos de Android y sin tráfico
@@ -34,9 +34,27 @@ Rojo para detener el puente. Botones compactos, con objetivos táctiles de al me
 5. No se exponen identificadores de red ni datos personales en el APK de muestra,
    las capturas o este plan.
 
-## Primer avance
+## Estado y validación
 
-Tema oscuro nativo, navegación inferior y parada global implementados en la rama.
-«Explorar» queda como pantalla secundaria accesible desde Aparatos sin cambiar
-su comportamiento. La selección por ficha, los filtros y el diseño de tarjetas
-se cierran en el siguiente paso. Las pruebas visuales en Android siguen pendientes.
+El recorrido implementado permite buscar con las opciones ya existentes, filtrar y
+abrir una ficha. «Explorar registro» abre la evidencia guardada del aparato,
+sin iniciar pruebas ni enviarle comandos. Las herramientas preexistentes no fueron
+modificadas. La ficha no trata un OK del puente como aceptación del dispositivo ni
+confunde «visto anteriormente» con disponibilidad en vivo.
+
+Para probar sin dispositivos: abrir **Aparatos → Probar con ejemplos** y elegir la
+Sharp de ejemplo. Los datos de prueba se crean en memoria, no cambian permisos y no
+requieren iniciar el puente. Se pueden negar los permisos de Android en un perfil
+de prueba; la ficha de ejemplo y su registro son locales. Los controles globales
+del puente se mantienen separados: si el puente real estaba encendido, Cortar
+todo conserva su acción real.
+
+Validación pendiente antes de publicar: abrir la app en Android, comprobar el flujo
+de ejemplo y en texto grande, y validar la actualización sobre la versión instalada.
+La versión candidata es 0.6.0 (código 11). Solo entregar como actualización un APK
+con el mismo paquete y el mismo certificado que la versión anterior. No desinstalar
+la versión anterior para saltarse una incompatibilidad de firma.
+
+Controles locales: fuentes Kotlin compiladas contra Android 35, recursos enlazados
+con AAPT2 y 39 pruebas JUnit aprobadas (incluye dos de evidencia). Esto no
+certifica la firma ni sustituye la prueba visual en Android.

@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         home = HomeTab(ui, settings) { select(SETTINGS) }
         tabs = listOf(
             home,
-            DevicesTab(ui) { select(EXPLORE) },
+            DevicesTab(ui, { select(EXPLORE) }, { scroll.scrollTo(0, 0) }),
             ExploreTab(ui) { if (current != EXPLORE) select(EXPLORE) else scroll.smoothScrollTo(0, 0) },
             LogTab(ui),
             SettingsTab(ui, settings),
@@ -155,7 +155,8 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (current == EXPLORE) select(DEVICES) else super.onBackPressed()
+        if (current == EXPLORE) select(DEVICES)
+        else if (current != DEVICES || !(tabs[DEVICES] as DevicesTab).back()) super.onBackPressed()
     }
 
     override fun onResume() {

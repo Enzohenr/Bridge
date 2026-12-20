@@ -23,10 +23,22 @@ import java.util.Locale
  * Aparatos: buscar cercanos / emparejar, y la lista de aparatos conocidos.
  * La lista es compacta: solo el aparato elegido muestra sus opciones.
  */
-class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab {
+class DevicesTab(
+    private val ui: Ui,
+    private val openExplore: () -> Unit,
+    private val scrollToTop: () -> Unit,
+) : Tab {
     override val title = "Aparatos"
 
     private var selected: String? = null
+    private var demo = false
+    private var filter = "Todos"
+    private var showScan = ""
+    private val examples = listOf(
+        Device("net:demo-sharp", "TV Sharp · ejemplo", Level.INTERACTUAR, 0, 3, "Televisor", "Sharp", "AQUOS", "Ejemplo"),
+        Device("net:demo-roku", "Roku · ejemplo", Level.ESCUCHAR, 0, 2, "Video"),
+        Device("rfcomm:demo-speaker", "Parlante · ejemplo", Level.BLOQUEADO, 0, 1, "Audio"),
+    )
     private val bt = BtLocal(ui.a) { ui.a.runOnUiThread { refreshScan() } }
 
     // ---------- Buscar cercanos ----------
@@ -56,16 +68,71 @@ class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab 
     // ---------- Mis aparatos ----------
     private val list = ui.column()
 
-    override val view: View = ui.column(
-        scanCard,
-        netCard,
-        ui.card(
-            ui.title("Mis aparatos"),
-            ui.hint("Toca un aparato para ver sus opciones. Todo aparato nuevo parte Bloqueado."),
-            list,
-            ui.link("Explorar un aparato", openExplore),
-        ),
+    private val filters = ui.row()
+    private val heading = ui.row(
+        ui.text(26f, bold = true, s = "Aparatos").apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        },
+        ui.primary("Buscar") { chooseSearch() }.apply {
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(-2, -2)
+        },
     )
+    private val detailPage = ui.column()
+    private val existingTools = ui.link("Herramientas existentes", openExplore)
+    private val browse = ui.column(heading, filters, scanCard, netCard, list, existingTools)
+    private val modeHint = ui.hint("Vista de ejemplo · sin conexión ni cambios de permisos")
+    private val demoButton = ui.secondary("Probar con ejemplos") {
+        if (bt.scanning) bt.stopScan()
+        demo = !demo
+        filter = "Todos"
+        showScan = ""
+        selected = null
+        refresh()
+        scrollToTop()
+    }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) }
+    override val view: View = ui.column(modeHint, browse, detailPage, demoButton)
+
+    fun back(): Boolean {
+        if (selected == null) return false
+        selected = null
+        refresh()
+        scrollToTop()
+        return true
+    }
+
+    private fun chooseSearch() {
+        if (demo) {
+            ui.toast("Estos aparatos son ejemplos. No se inició ninguna búsqueda.")
+            return
+        }
+        AlertDialog.Builder(ui.a).setTitle("Buscar aparatos")
+            .setItems(arrayOf("Wi-Fi", "Bluetooth")) { _, which ->
+                if (which == 0 && bt.scanning) bt.stopScan()
+                showScan = if (which == 0) "Wi-Fi" else "Bluetooth"
+                filter = showScan
+                if (which == 0) netScan() else if (!bt.scanning) toggleScan()
+                refresh()
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun refreshFilters() {
+        filters.removeAllViews()
+        for (name in listOf("Todos", "Wi-Fi", "Bluetooth")) {
+            filters.addView(ui.chip(name, ui.accent, name == filter) {
+                filter = name
+                if (name != showScan) {
+                    if (bt.scanning) bt.stopScan()
+                    showScan = ""
+                }
+                refresh()
+            }.apply {
+                minHeight = ui.dp(48)
+                minimumHeight = ui.dp(48)
+                layoutParams = ui.weight(6, 5)
+            })
+        }
+    }
 
     override fun onShow() = refresh()
 
@@ -76,6 +143,7 @@ class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab 
     override fun refresh() {
         refreshScan()
         refreshList()
+        refreshFilters()
     }
 
     // ---------- búsqueda ----------
@@ -149,8 +217,31 @@ class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab 
     private fun refreshList() {
         list.removeAllViews()
         val connected = HashMap<String, Boolean?>()
-        val all = App.devices.all()
-        for (d in all) connected[d.id] = if (d.transport == "rfcomm") BtLocal.isConnected(ui.a, d.address) else null
+        val all = (if (demo) examples else App.devices.all()).filter {
+            filter == "Todos" || (filter == "Wi-Fi" && it.transport == "net") ||
+                (filter == "Bluetooth" && it.transport in setOf("rfcomm", "ble"))
+        }
+        for (d in all) connected[d.id] = if (!demo && d.transport == "rfcomm") BtLocal.isConnected(ui.a, d.address) else null
+        val active = all.firstOrNull { it.id == selected }
+        if (active == null) selected = null
+        detailPage.removeAllViews()
+        browse.visibility = if (active == null) View.VISIBLE else View.GONE
+        detailPage.visibility = if (active == null) View.GONE else View.VISIBLE
+        demoButton.visibility = if (active == null) View.VISIBLE else View.GONE
+        demoButton.text = if (demo) "Salir de la vista de ejemplo" else "Probar con ejemplos"
+        modeHint.visibility = if (demo) View.VISIBLE else View.GONE
+        existingTools.visibility = if (demo) View.GONE else View.VISIBLE
+        scanCard.visibility = if (!demo && showScan == "Bluetooth") View.VISIBLE else View.GONE
+        netCard.visibility = if (!demo && showScan == "Wi-Fi") View.VISIBLE else View.GONE
+        if (active != null) {
+            detailPage.addView(ui.secondary("‹  Aparatos") { back() }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) })
+            detailPage.addView(ui.card(
+                ui.text(23f, bold = true, s = displayName(active)),
+                ui.hint(status(active, connected[active.id] == true)),
+            ))
+            detailPage.addView(detail(active))
+            return
+        }
         val sorted = all.sortedWith(
             compareByDescending<Device> { connected[it.id] == true }
                 .thenByDescending { it.level.ordinal }
@@ -170,28 +261,51 @@ class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab 
     }
 
     private fun item(d: Device, isConnected: Boolean): View {
-        val open = selected == d.id
-        val dot = if (isConnected) "● " else ""
-        val head = ui.row(
-            ui.text(16f, if (isConnected) ui.accent else ui.white, bold = true, s = dot + d.name.ifBlank { d.address }).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            },
-            ui.text(13f, levelColor(d.level), bold = true, s = d.level.label),
-        )
-        val sub = ui.hint(listOf(d.kind.ifBlank { "tipo desconocido" }, d.transport, if (isConnected) "conectado" else "").filter { it.isNotBlank() }.joinToString(" · "))
-        val box = ui.column(head, sub).apply {
-            setPadding(0, ui.dp(12), 0, ui.dp(8))
+        val name = ui.text(17f, bold = true, s = displayName(d))
+        val sub = ui.hint(status(d, isConnected))
+        val label = ui.text(12f, levelColor(d.level), bold = true, s = d.level.label).apply {
+            background = ui.filled(ui.fieldColor, 12)
+            setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(5))
+        }
+        val summary = ui.column(name, sub).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        return ui.card(ui.row(summary, label, ui.text(20f, ui.grey, s = "  ›"))).apply {
+            minimumHeight = ui.dp(64)
+            isFocusable = true
             setOnClickListener {
-                selected = if (open) null else d.id
+                selected = d.id
                 refreshList()
+                scrollToTop()
             }
         }
-        if (open) box.addView(detail(d))
-        return box
+    }
+
+    private fun displayName(d: Device) = d.name.ifBlank { d.kind.ifBlank { "Aparato sin nombre" } }
+
+    private fun status(d: Device, connected: Boolean): String {
+        val transport = when (d.transport) { "net" -> "Wi-Fi"; "rfcomm", "ble" -> "Bluetooth"; else -> "Local" }
+        return "$transport · " + if (connected) "Conectado" else if (demo) "Detección de ejemplo" else "Visto anteriormente"
     }
 
     private fun detail(d: Device): View {
-        val levels = ui.row()
+        val findings = if (demo && d.id == "net:demo-sharp") listOf(
+            DeviceEvidence.Finding("Modelo y versión", "Consultado"),
+            DeviceEvidence.Finding("Volumen", "Orden aceptada"),
+        ) else if (demo) emptyList() else DeviceEvidence.summarize(
+            runCatching { App.catalog.entries(d.id, 60) }.getOrDefault(emptyList()),
+        )
+        val evidence = ui.card(ui.title("Lo que ya sabemos")).apply {
+            if (findings.isEmpty()) addView(ui.hint("Todavía no hay resultados confirmados para mostrar."))
+            findings.forEach { finding ->
+                addView(ui.column(ui.text(15f, bold = true, s = finding.label), ui.hint(finding.state))
+                    .apply { setPadding(0, ui.dp(8), 0, ui.dp(4)) })
+            }
+        }
+        val permission = ui.card(ui.title("Permiso"), ui.text(16f, levelColor(d.level), s = d.level.label))
+        if (demo) return ui.column(permission, evidence,
+            ui.secondary("Explorar registro") { ui.toast("Vista de ejemplo. No se conecta al aparato.") }
+                .apply { layoutParams = LinearLayout.LayoutParams(-2, -2) },
+        )
+        val levels = ui.column()
         for (lv in Level.values()) {
             levels.addView(ui.chip(lv.label, levelColor(lv), d.level == lv) {
                 if (d.level != lv) {
@@ -199,7 +313,9 @@ class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab 
                     EventLog.add("info", "Permiso: ${d.id} → ${lv.label}")
                     refreshList()
                 }
-            }.apply { layoutParams = ui.weight(8, if (lv != Level.INTERACTUAR) 6 else 0) })
+            }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2)
+                minHeight = ui.dp(48)
+                minimumHeight = ui.dp(48) })
         }
         val vendor = ui.field(d.vendor, "fabricante")
         val model = ui.field(d.model, "modelo")
@@ -212,15 +328,18 @@ class DevicesTab(private val ui: Ui, private val openExplore: () -> Unit) : Tab 
                 ui.toast("Guardado")
             },
         )
-        val actions = ui.row(
-            ui.link("Ver catálogo (${App.catalog.count(d.id)})") { showCatalog(d) },
+        val actions = ui.column(
             ui.link("Compartir") { shareCatalog(d) },
             ui.link("Olvidar") { forget(d) },
         )
-        return ui.column(
-            ui.hint(d.id).apply { setPadding(0, ui.dp(4), 0, 0) },
-            levels, actions, info,
-        ).apply { setPadding(0, 0, 0, ui.dp(8)) }
+        levels.visibility = View.GONE
+        permission.addView(ui.fold("Cambiar permiso", levels))
+        permission.addView(levels)
+        val advanced = ui.column(ui.hint(d.id), actions, info).apply { visibility = View.GONE }
+        return ui.column(permission, evidence,
+            ui.secondary("Explorar registro") { showCatalog(d) }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) },
+            ui.card(ui.fold("Avanzado", advanced), advanced),
+        )
     }
 
     private fun forget(d: Device) {
