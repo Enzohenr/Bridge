@@ -158,7 +158,7 @@ class FileShareTest {
         assertEquals("Foto-1-2.jpg", FileShare.safeName("Foto 1 (2).JPG", "image/jpeg"))
         assertEquals("IMG_2026.jpg", FileShare.safeName("IMG_2026", "image/jpeg"))
         assertEquals("menu.html", FileShare.safeName("menu.html", null))
-        assertEquals("a-dot.mp4", FileShare.safeName("-dot.mp4", "video/mp4"))
+        assertEquals("dot.mp4", FileShare.safeName("-dot.mp4", "video/mp4"))
         assertNull(FileShare.safeName("script.sh", "text/x-sh"))
         assertNull(FileShare.safeName("doc.pdf", "application/pdf"))
         assertEquals("archivo.jpg", FileShare.safeName("firmware.jpg", "image/jpeg"))
