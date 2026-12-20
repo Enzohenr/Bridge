@@ -34,6 +34,7 @@ import javax.net.ssl.X509TrustManager
  *  escuchar:    info, ports, get, open, read, close      → ficha, puertos comunes, pedir páginas (GET),
  *                                                          conectarse a un puerto y oír lo que manda
  *  interactuar: write, udp, http                         → enviar bytes por TCP/UDP; peticiones HTTP con cuerpo
+ *  alexa (general): estado de los aparatos para Alexa (solo lectura; se encienden en Ajustes)
  *  escuchar quién busca (general): listen, heard → anota las búsquedas SSDP de otros aparatos (p. ej. un Echo)
  *               sin responder ni anunciar nada ([NetListen])
  *  archivos:    put, files, drop, unshare (generales) y share (interactuar con el aparato que lo descarga)
@@ -45,8 +46,8 @@ import javax.net.ssl.X509TrustManager
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
     override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
-        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard")
-    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard")
+        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa")
+    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard", "alexa")
     override val listenOps = setOf("info", "ports", "get", "open", "read", "close")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
@@ -96,6 +97,10 @@ class NetTransport(private val ctx: Context) : Transport {
             "unshare" -> return fileShare.unshare()
             "reports" -> return fileShare.reports(cmd.args.optInt("max", 100), cmd.args.optBoolean("clear", false))
             "heard" -> return heard()
+            "alexa" -> return Reply(Reply.OK, App.alexa.bridge.status()
+                .put("interruptor", Settings(ctx).alexaOn)
+                .put("tele", App.alexa.targetTv()?.id ?: JSONObject.NULL),
+                msg = if (App.alexa.running) "aparatos para Alexa activos" else "aparatos para Alexa apagados")
         }
         val net = wifiNetwork() ?: return Reply(Reply.ERROR, msg = "el celular no está conectado a un Wi-Fi")
         if (cmd.op == "local") return local(net)

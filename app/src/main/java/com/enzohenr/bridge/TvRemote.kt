@@ -5,7 +5,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal enum class TvKey(val label: String) {
     POWER_ON("Encender"), STANDBY("Apagar"), VOL_UP("Vol +"), VOL_DOWN("Vol −"), MUTE("Silenciar / restaurar"),
-    SOURCE("Fuente"), MENU("Menú"), UP("Arriba"), DOWN("Abajo"), LEFT("Izquierda"), RIGHT("Derecha"), OK("OK"), BACK("Atrás")
+    SOURCE("Fuente"), MENU("Menú"), UP("Arriba"), DOWN("Abajo"), LEFT("Izquierda"), RIGHT("Derecha"), OK("OK"), BACK("Atrás"),
+    // Órdenes directas (sin alternar), usadas por los aparatos para Alexa.
+    MUTE_ON("Silenciar"), MUTE_OFF("Quitar silencio"),
+    HDMI1("Entrada HDMI 1"), HDMI2("Entrada HDMI 2"), HDMI3("Entrada HDMI 3"), HDMI4("Entrada HDMI 4"),
 }
 
 internal interface TvProfile {
@@ -30,6 +33,8 @@ internal object SharpLe661u : TvProfile {
         TvKey.SOURCE to "RCKY36  ", TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
         TvKey.UP to "RCKY41  ", TvKey.DOWN to "RCKY42  ",
         TvKey.LEFT to "RCKY43  ", TvKey.RIGHT to "RCKY44  ", TvKey.OK to "RCKY40  ",
+        TvKey.MUTE_ON to "MUTE1   ", TvKey.MUTE_OFF to "MUTE2   ",
+        TvKey.HDMI1 to "IAVD1   ", TvKey.HDMI2 to "IAVD2   ", TvKey.HDMI3 to "IAVD3   ", TvKey.HDMI4 to "IAVD4   ",
     )
     override val keys: Set<TvKey> get() = commands.keys
     override fun matches(device: Device): Boolean = device.transport == "net" &&

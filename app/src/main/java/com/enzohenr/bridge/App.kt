@@ -29,6 +29,9 @@ object App {
 
     /** Escucha de búsquedas SSDP en el Wi-Fi (solo escucha). */
     lateinit var netListen: NetListen
+
+    /** Aparatos para Alexa (enchufes imitados). */
+    internal lateinit var alexa: AlexaHost
         private set
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
@@ -70,11 +73,13 @@ object App {
         sharpIdentityLan = SharpTvLan(app)
         tvIdentification = TvIdentification(devices::get, listOf(SharpLe661Identity(sharpIdentityLan::query)))
         tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, sharpTvLan::send)))
+        alexa = AlexaHost(app, Settings(app))
     }
 
     /** Detiene cualquier exploración y cierra todas las conexiones. */
     fun cutAll(): Int {
         explorer?.stop()
+        alexa.stop()
         val changed = devices.downgradeAll()
         sharpTvLan.cancel()
         sharpIdentityLan.cancel()

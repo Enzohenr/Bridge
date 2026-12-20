@@ -112,6 +112,7 @@ y ni siquiera se anota. El celular usa su red Wi-Fi aunque los datos móviles es
 | net | unshare | general | Deja de compartir todo y apaga el servidor |
 | net | listen | general | `args: {"s":60}` (10–120) o `{"detener":true}`. Escucha las búsquedas SSDP (M-SEARCH) de otros aparatos en el Wi-Fi, por ejemplo un Echo al descubrir dispositivos. **Solo escucha**: no responde ni anuncia nada y se apaga sola |
 | net | heard | general | Lo escuchado en la última escucha: por aparato y tipo buscado (`st`, `que_busca`, `veces`, `mx`, `user_agent`) y si sigue escuchando |
+| net | alexa | general | Estado de los aparatos para Alexa (solo lectura): si están activos, IP, puertos, nombres, entradas, tele de destino y últimas órdenes. Se encienden y configuran solo en Ajustes |
 
 Resguardos de red (`NetGuard` en `NetTools.kt`): rutas, cuerpos y mensajes con palabras de actualizar o resetear
 (firmware, upgrade, factory, reset, update, ota, wipe, flash, format, recovery, reboot, restore) responden `BLOQUEADO`;

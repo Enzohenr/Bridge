@@ -45,6 +45,16 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("on", false)
         set(v) = p.edit().putBoolean("on", v).apply()
 
+    /** Aparatos para Alexa (enchufes imitados en el Wi-Fi). Parte apagado. */
+    var alexaOn: Boolean
+        get() = p.getBoolean("alexa_on", false)
+        set(v) = p.edit().putBoolean("alexa_on", v).apply()
+
+    /** Nombres, activos y entradas de los aparatos para Alexa (JSON, ver [AlexaDevice.parse]). */
+    var alexaConfig: String?
+        get() = p.getString("alexa_config", null)
+        set(v) = p.edit().putString("alexa_config", v).apply()
+
     /** Último comentario procesado (para no repetir comandos tras un reinicio). */
     var lastId: Long
         get() = p.getLong("last_id", 0L)

@@ -52,3 +52,24 @@ muestra en grande una dirección corta, como `192.168.1.90:8080/k7m2/p.html`, pa
 la TV. Solo esa TV la puede abrir. Cada lanzamiento y cada descarga quedan en el Registro y en el catálogo de la TV.
 **Dejar de compartir** apaga el servidor al tiro. El envío directo a pantalla por DLNA sigue en prueba: la Sharp
 rechaza hoy la orden SetAVTransportURI (ver buzón #6), así que por ahora se abre desde el navegador de la TV.
+
+## Aparatos para Alexa (0.9.0)
+
+Bridge imita enchufes WeMo en el Wi-Fi para que el Echo de la casa los encuentre solo, sin cuentas ni nube.
+Se activan en **Ajustes → Aparatos para Alexa** (parte apagado) y solo funcionan con el puente encendido
+y la tele en **Interactuar**. Después de activarlos: «Alexa, descubre dispositivos».
+
+| Aparato (nombre editable) | «Alexa, enciende…» | «Alexa, apaga…» | Puerto fijo |
+|---|---|---|---|
+| Tele | `POWR1` | `POWR0` | 49401 |
+| Silencio | `MUTE1` | `MUTE2` | 49402 |
+| Volumen arriba | `RCKY33` ×3 | nada | 49403 |
+| Volumen abajo | `RCKY32` ×3 | nada | 49404 |
+| Roku | `IAVD<n>` (HDMI elegido, por defecto 1) | nada | 49405 |
+| Play | `IAVD<n>` (HDMI elegido, por defecto 2) | nada | 49406 |
+
+- El Echo busca con `ssdp:all` y `upnp:rootdevice` (escuchado con la 0.8.5) y Bridge le contesta directo, solo a IPs locales.
+- Cada aparato tiene puerto y serie fijos: Alexa lo reconoce aunque cambie el nombre.
+- Los de un paso (volumen, Roku, Play) vuelven a «apagado» para que la próxima orden los dispare otra vez.
+- Cada orden queda en el Registro y en el catálogo de la tele con «origen: Alexa». «Cortar todo» los apaga.
+- Límites: el encendido por red falla si la tele lleva mucho rato en reposo; cualquiera en la casa puede usarlos.
