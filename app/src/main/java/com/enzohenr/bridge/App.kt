@@ -22,6 +22,9 @@ object App {
         private set
     internal lateinit var tvRemote: TvRemote
         private set
+    internal lateinit var tvIdentification: TvIdentification
+        private set
+    private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
     lateinit var reports: File
         private set
@@ -56,6 +59,8 @@ object App {
         d.register(NetTransport(app))
         dispatcher = d
         sharpTvLan = SharpTvLan(app)
+        sharpIdentityLan = SharpTvLan(app)
+        tvIdentification = TvIdentification(devices::get, listOf(SharpLe661Identity(sharpIdentityLan::query)))
         tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, sharpTvLan::send)))
     }
 
@@ -64,6 +69,7 @@ object App {
         explorer?.stop()
         val changed = devices.downgradeAll()
         sharpTvLan.cancel()
+        sharpIdentityLan.cancel()
         dispatcher.closeAll()
         return changed
     }

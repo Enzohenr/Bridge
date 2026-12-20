@@ -147,6 +147,17 @@ class Devices(private val file: File?) {
         save()
     }
 
+    /** Evita que un selector abierto reemplace un permiso cambiado mientras tanto. */
+    fun setLevelIfUnchanged(id: String, expected: Level, level: Level): Boolean {
+        synchronized(this) {
+            val device = map[id] ?: return false
+            if (device.level != expected || level == expected) return false
+            device.level = level
+        }
+        save()
+        return true
+    }
+
     /** Cortar todo: lo que estaba en Interactuar baja a Escuchar. Devuelve cuántos cambió. */
     fun downgradeAll(): Int {
         var n = 0

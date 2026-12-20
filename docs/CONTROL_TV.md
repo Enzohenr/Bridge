@@ -17,3 +17,27 @@ Prueba visual v3: panel oscuro con la paleta activa de Bridge, cruceta en un aro
 
 ## Bridge 0.7.0
 La versión oficial mantiene el ID de instalación y las seis paletas. El mando de TV entra por **Aparatos → ficha de la TV → Control remoto**. Requiere selección de perfil cuando no se reconoce el modelo y «Interactuar» para pulsar teclas. Apagar y Encender siguen separados; el encendido por red no está garantizado tras reposo prolongado. No incluye consultas de firmware ni extracción. La edición de prueba conserva una instalación distinta.
+
+## Identificación de TV
+La ficha muestra modelo y software registrados. Se pueden editar a mano incluso si el
+televisor no tiene adaptador. Si se reconoce una familia documentada por su modelo
+anunciado o guardado (no por el alias), se ofrece consultarla. Si no coincide, el
+usuario puede confirmar una familia disponible sin que Bridge pruebe protocolos en
+segundo plano.
+
+El primer adaptador es Sharp AQUOS LE661U: usa únicamente las dos consultas de lectura
+de modelo y versión de software descritas en el
+[manual de Sharp](https://business.sharpusa.com/Portals/0/downloads/Manuals/LC_80LE661U_Manual.pdf#page=83).
+Requiere la TV encendida, control por red habilitado, misma red local y permiso
+Interactuar para enviar la consulta. Se guardan datos solo al confirmarlos; un dato
+no informado no reemplaza el valor existente. Un perfil de mando se sugiere solo si el
+modelo coincide con un perfil verificado. No se extrae firmware ni se cambian permisos.
+
+Los filtros de Aparatos forman una barra segmentada. Cambiar permiso abre tres filas;
+el cambio no se aplica hasta pulsar Guardar. Cancelar conserva el permiso actual.
+
+### Candidatos para ampliar (aún no implementados)
+- **Roku TV / reproductor Roku:** [ECP](https://developer.roku.com/dev/docs/external-control-api) documenta una consulta local de modelo y versión. Distinguir televisor integrado de reproductor externo; nunca atribuir los datos de un Roku HDMI a la TV. [AOC 43S5135](https://www.aoc.com/pe/tvs/43s5135) es un ejemplo de TV con Roku integrado, no una regla para toda la marca.
+- **LG webOS:** [LG documenta una API para apps webOS](https://webostv.developer.lge.com/develop/references/tv-device-information), no una API local equivalente para un cliente Android. Por ahora, [información de la TV desde Ajustes](https://www.lg.com/uk/support/product-support/troubleshoot/help-library/cs-CT00008333-20155142874293/).
+- **Samsung:** [Acerca de esta TV](https://www.samsung.com/in/support/tv-audio-video/how-to-find-your-samsung-smart-tvs-model-number/) permite registrar ambos valores a mano. Evaluar SmartThings aparte: requeriría consentimiento de cuenta, y hay que confirmar qué datos devuelve para cada familia. No se presupone una consulta LAN de firmware.
+- Un paquete oficial o su manifiesto puede documentar compatibilidad y versión del archivo, no la versión instalada. No se leen archivos internos de la TV.
