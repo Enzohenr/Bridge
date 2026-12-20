@@ -422,7 +422,7 @@ class DevicesTab(
                 }
                 refreshList()
             }.create()
-        val options = mutableMapOf<Level, View>()
+        val options = mutableMapOf<Level, Pair<View, TextView>>()
         for (level in Level.values()) {
             val description = when (level) {
                 Level.BLOQUEADO -> "Sin acceso"
@@ -436,7 +436,7 @@ class DevicesTab(
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             }
-            val currentMark = ui.text(14f, levelColor(level), true, if (level == current) "✓ Actual" else "")
+            val currentMark = ui.text(13f, levelColor(level), true)
                 .apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
             val option = ui.row(label, currentMark).apply {
                 layoutParams = ui.full(4)
@@ -446,19 +446,24 @@ class DevicesTab(
                 isFocusable = true
                 setOnClickListener {
                     pending = level
-                    options.forEach { (item, view) -> stylePermissionOption(view, item, pending) }
+                    options.forEach { (item, row) -> stylePermissionOption(row.first, row.second, item, current, pending) }
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = pending != current
                 }
             }
-            options[level] = option
-            stylePermissionOption(option, level, current)
+            options[level] = option to currentMark
+            stylePermissionOption(option, currentMark, level, current, current)
             choices.addView(option)
         }
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false }
         dialog.show()
     }
 
-    private fun stylePermissionOption(view: View, option: Level, pending: Level) {
+    private fun stylePermissionOption(view: View, mark: TextView, option: Level, current: Level, pending: Level) {
+        mark.text = when (option) {
+            current -> "✓ Actual"
+            pending -> "Por guardar"
+            else -> ""
+        }
         view.isSelected = option == pending
         val surface = when {
             option != pending -> ui.fieldColor
