@@ -33,7 +33,10 @@ class SettingsTab(private val ui: Ui, private val settings: Settings, private va
         },
     ).apply { visibility = View.GONE }
 
+    private val alexa = AlexaCard(ui, settings)
+
     override val view: View = ui.column(
+        alexa.view,
         ui.card(
             ui.title("Apariencia"),
             ui.hint("Tema actual: ${settings.theme.label}"),
@@ -61,6 +64,7 @@ class SettingsTab(private val ui: Ui, private val settings: Settings, private va
     override fun onShow() = refresh()
 
     override fun refresh() {
+        alexa.refresh()
         if (tokenState.text.isNullOrEmpty() || !settings.hasToken) {
             tokenState.text = if (settings.hasToken) "Token guardado ✓" else "Sin token"
         }

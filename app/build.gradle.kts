@@ -16,8 +16,8 @@ android {
         applicationId = "com.enzohenr.bridge"
         minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.8.0"
+        versionCode = 19
+        versionName = "0.9.0"
     }
     signingConfigs {
         create("fija") {

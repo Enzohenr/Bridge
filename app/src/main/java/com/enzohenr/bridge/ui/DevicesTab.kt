@@ -18,6 +18,7 @@ import com.enzohenr.bridge.Command
 import com.enzohenr.bridge.Device
 import com.enzohenr.bridge.EventLog
 import com.enzohenr.bridge.Level
+import com.enzohenr.bridge.NetListen
 import com.enzohenr.bridge.SharpLe661u
 import com.enzohenr.bridge.TvIdentity
 import com.enzohenr.bridge.TvIdentityAdapter
@@ -74,6 +75,32 @@ class DevicesTab(
         netButton, netStatus,
     )
 
+    // ---------- Escuchar quién busca (solo escucha) ----------
+    private val listenButton = ui.secondary("Escuchar quién busca (60 s)") { toggleListen() }
+    private val listenStatus = ui.hint("")
+    private val listenProgress = android.widget.ProgressBar(ui.a, null, android.R.attr.progressBarStyleHorizontal).apply {
+        max = NetListen.DEFAULT_SECONDS
+        progressTintList = ColorStateList.valueOf(ui.accent)
+        progressBackgroundTintList = ColorStateList.valueOf(ui.fieldColor)
+        layoutParams = ui.full(6)
+        visibility = View.GONE
+    }
+    private val listenList = ui.column()
+    private val listenCard = ui.card(
+        ui.title("Escuchar quién busca"),
+        ui.hint("Solo escucha: no responde ni anuncia nada. Úsalo mientras le pides a Alexa que descubra dispositivos."),
+        listenButton, listenStatus, listenProgress, listenList,
+    )
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            val was = App.netListen.running
+            refreshListen()
+            // Una vuelta más tras terminar, para mostrar el resultado final.
+            if (was) ticker.postDelayed(this, 1000)
+        }
+    }
+
     // ---------- Mis aparatos ----------
     private val list = ui.column()
 
@@ -95,7 +122,7 @@ class DevicesTab(
     ).apply { setPadding(0, ui.dp(3), 0, ui.dp(8)) }
     private val detailPage = ui.column()
     private val existingTools = ui.link("Herramientas existentes", openExplore)
-    private val browse = ui.column(heading, filters, scanCard, netCard, list, existingTools)
+    private val browse = ui.column(heading, filters, scanCard, netCard, listenCard, list, existingTools)
     private val modeHint = ui.hint("Vista de ejemplo · sin conexión ni cambios de permisos")
     private val demoButton = ui.secondary("Probar con ejemplos") {
         if (bt.scanning) bt.stopScan()
@@ -160,7 +187,10 @@ class DevicesTab(
 
     override fun onShow() = refresh()
 
-    override fun onHide() = bt.stopScan()
+    override fun onHide() {
+        bt.stopScan()
+        ticker.removeCallbacks(tick)
+    }
 
     override fun close() = bt.close()
 
@@ -230,6 +260,81 @@ class DevicesTab(
         }.start()
     }
 
+    private fun toggleListen() {
+        if (demo) { ui.toast("Vista de ejemplo. No se escuchó nada."); return }
+        val stop = App.netListen.running
+        listenButton.isEnabled = false
+        if (!stop) listenStatus.text = "Abriendo la escucha…"
+        Thread {
+            val args = if (stop) JSONObject().put("detener", true) else JSONObject().put("s", NetListen.DEFAULT_SECONDS)
+            val r = App.dispatcher.execute(Command(0, 0, "net", "listen", null, args, "escucha desde la app"))
+            ui.a.runOnUiThread {
+                listenButton.isEnabled = true
+                if (!r.ok) {
+                    listenStatus.text = "No se pudo: ${r.msg}"
+                    EventLog.add("error", "Escucha: ${r.msg}")
+                }
+                ticker.removeCallbacks(tick)
+                tick.run()
+            }
+        }.start()
+    }
+
+    private fun refreshListen() {
+        val l = App.netListen
+        val rows = l.list()
+        val running = l.running
+        listenButton.text = if (running) "Detener" else "Escuchar quién busca (60 s)"
+        listenButton.setTextColor(if (running) ui.red else ui.accent)
+        listenProgress.visibility = if (running) View.VISIBLE else View.GONE
+        listenProgress.progress = NetListen.DEFAULT_SECONDS - l.secondsLeft
+        when {
+            running -> listenStatus.text = "Escuchando… ${l.secondsLeft} s"
+            l.lastError != null -> listenStatus.text = "La escucha se cortó: ${l.lastError}"
+            l.startedAt > 0 && rows.isEmpty() -> listenStatus.text = "Listo: nadie salió a buscar mientras escuchaba."
+            l.startedAt > 0 -> listenStatus.text = "Listo: escuché a ${rows.map { it.ip }.distinct().size} aparato(s). Todo quedó en el Registro."
+            else -> if (!listenStatus.text.startsWith("No se pudo")) listenStatus.text = ""
+        }
+        listenStatus.visibility = if (listenStatus.text.isEmpty()) View.GONE else View.VISIBLE
+        listenList.removeAllViews()
+        for (h in rows) listenList.addView(heardRow(h))
+    }
+
+    private fun heardRow(h: NetListen.Heard): View {
+        val known = App.devices.get(Device.id("net", h.ip))
+        val title = (known?.displayName ?: "Aparato sin nombre") + " · " + h.ip
+        val times = if (h.count == 1) "1 vez" else "${h.count} veces"
+        val summary = ui.column(
+            ui.text(15f, bold = true, s = title),
+            ui.hint("Buscó ${h.what} · $times"),
+        ).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        val chevron = android.widget.ImageView(ui.a).apply {
+            setImageDrawable(ui.icon(Glyph.CHEVRON, ui.grey, 16))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = LinearLayout.LayoutParams(ui.dp(16), ui.dp(20)).apply { marginStart = ui.dp(6) }
+        }
+        return ui.row(summary, chevron).apply {
+            minimumHeight = ui.dp(52)
+            setPadding(0, ui.dp(8), 0, ui.dp(8))
+            isFocusable = true
+            contentDescription = "$title. Buscó ${h.what}, $times"
+            setOnClickListener {
+                val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+                AlertDialog.Builder(ui.a).setTitle(title)
+                    .setMessage(
+                        "Buscó: ${h.what}\n" +
+                            "Tipo buscado (ST): ${h.st}\n" +
+                            "Veces: ${h.count}\n" +
+                            (if (h.mx.isNotBlank()) "Espera de respuesta (MX): ${h.mx} s\n" else "") +
+                            (if (h.userAgent.isNotBlank()) "Programa que preguntó: ${h.userAgent}\n" else "") +
+                            "Primera: ${fmt.format(Date(h.first))} · Última: ${fmt.format(Date(h.last))}\n\n" +
+                            "Bridge solo escuchó: no le respondió."
+                    )
+                    .setPositiveButton("Cerrar", null).show()
+            }
+        }
+    }
+
     private fun signal(rssi: Int) = when {
         rssi >= -60 -> "fuerte"
         rssi >= -75 -> "media"
@@ -257,6 +362,11 @@ class DevicesTab(
         existingTools.visibility = if (demo) View.GONE else View.VISIBLE
         scanCard.visibility = if (!demo && showScan == "Bluetooth") View.VISIBLE else View.GONE
         netCard.visibility = if (!demo && showScan == "Wi-Fi") View.VISIBLE else View.GONE
+        listenCard.visibility = netCard.visibility
+        if (listenCard.visibility == View.VISIBLE) {
+            refreshListen()
+            if (App.netListen.running) { ticker.removeCallbacks(tick); ticker.postDelayed(tick, 1000) }
+        }
         if (active != null) {
             detailPage.addView(ui.secondary("‹  Aparatos") { back() }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2) })
             val headerInfo = ui.column(
