@@ -74,3 +74,16 @@ La ficha tiene cabecera visual propia, permiso separado, resultados legibles y
 acciones compactas. En la navegación inferior, iconos con rótulos y selección
 menta tenue. Conservar tema oscuro y el acceso a «Renombrar». Comparar las
 pantallas del APK real con la composición aprobada antes de publicar.
+
+## Paletas en la app
+
+**Ajustes → Apariencia → Cambiar paleta** permite alternar entre Grafito y menta
+(predeterminada), Petróleo y hielo, Pizarra y lavanda, Carbón y oliva, Carbón y
+rojo y NavBie (negro/naranja). La preferencia se guarda localmente y aplicar
+un tema conserva la pestaña abierta. No mueve archivos, modifica permisos,
+ni inicia/detiene el servicio. No permite cambiar el tema mientras hay una
+exploración local activa, para no interrumpirla al redibujar la pantalla.
+
+QA local: recursos Android enlazados, fuentes Kotlin compiladas contra Android 35
+y 43 pruebas JUnit aprobadas (incluye claves estables y contraste de las seis
+paletas). Falta revisión visual en teléfono. No ejecutar Actions para este cambio.

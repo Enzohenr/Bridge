@@ -62,6 +62,7 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
             ui.primary("NO") { explorer.answer(false) }.apply {
                 layoutParams = ui.weight(12)
                 background = ui.filled(ui.grey, 24)
+                setTextColor(ui.bg)
             },
         ),
     ).apply { visibility = View.GONE }

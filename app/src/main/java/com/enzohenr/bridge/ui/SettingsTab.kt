@@ -1,16 +1,20 @@
 package com.enzohenr.bridge.ui
 
+import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Color
+import android.widget.LinearLayout
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
 import android.view.View
+import com.enzohenr.bridge.BridgeTheme
 import com.enzohenr.bridge.EventLog
 import com.enzohenr.bridge.GitHub
 import com.enzohenr.bridge.Settings
 
 /** Ajustes: solo el token a la vista; lo demás en "Avanzado". La conexión se prueba sola al guardar. */
-class SettingsTab(private val ui: Ui, private val settings: Settings) : Tab {
+class SettingsTab(private val ui: Ui, private val settings: Settings, private val applyTheme: (BridgeTheme) -> Unit) : Tab {
     override val title = "Ajustes"
 
     private val tokenState = ui.text(14f, ui.grey)
@@ -30,6 +34,14 @@ class SettingsTab(private val ui: Ui, private val settings: Settings) : Tab {
     ).apply { visibility = View.GONE }
 
     override val view: View = ui.column(
+        ui.card(
+            ui.title("Apariencia"),
+            ui.hint("Tema actual: ${settings.theme.label}"),
+            ui.secondary("Cambiar paleta") { chooseTheme() }.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2)
+                minimumHeight = ui.dp(48)
+            },
+        ),
         ui.card(
             ui.title("Token de GitHub"),
             ui.hint("Se guarda cifrado en el celular. Solo necesita permiso de Issues sobre el repo del buzón."),
@@ -54,6 +66,39 @@ class SettingsTab(private val ui: Ui, private val settings: Settings) : Tab {
         }
         val pm = ui.a.getSystemService(PowerManager::class.java)
         battery.visibility = if (pm.isIgnoringBatteryOptimizations(ui.a.packageName)) View.GONE else View.VISIBLE
+    }
+
+    private fun chooseTheme() {
+        val choices = BridgeTheme.entries
+        val container = ui.column().apply { setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(6)) }
+        lateinit var picker: AlertDialog
+        for (theme in choices) {
+            val selected = theme == settings.theme
+            val swatch = View(ui.a).apply {
+                background = ui.filled(Color.parseColor(theme.action), 8)
+                layoutParams = LinearLayout.LayoutParams(ui.dp(19), ui.dp(19)).apply { marginEnd = ui.dp(12) }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val caption = ui.text(15f, if (selected) ui.accent else ui.white, bold = selected,
+                s = if (selected) "${theme.label} · Actual" else theme.label)
+            container.addView(ui.row(swatch, caption).apply {
+                minimumHeight = ui.dp(48)
+                setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+                isFocusable = true
+                isSelected = selected
+                if (selected) background = ui.filled(ui.mintSurface, 10)
+                setOnClickListener {
+                    picker.dismiss()
+                    applyTheme(theme)
+                }
+            })
+        }
+        picker = AlertDialog.Builder(ui.a)
+            .setTitle("Paleta de Bridge")
+            .setView(android.widget.ScrollView(ui.a).apply { addView(container) })
+            .setNegativeButton("Cancelar", null)
+            .create()
+        picker.show()
     }
 
     /** Prueba el token contra el repo y muestra el resultado al lado del token. */

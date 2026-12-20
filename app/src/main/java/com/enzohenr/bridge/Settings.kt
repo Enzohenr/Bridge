@@ -14,6 +14,11 @@ import javax.crypto.spec.GCMParameterSpec
 class Settings(ctx: Context) {
     private val p = ctx.applicationContext.getSharedPreferences("bridge", Context.MODE_PRIVATE)
 
+    /** Preferencia local de apariencia: no se envía al buzón. */
+    var theme: BridgeTheme
+        get() = BridgeTheme.fromKey(p.getString("ui_theme", null))
+        set(v) = p.edit().putString("ui_theme", v.key).apply()
+
     /** Repo PRIVADO del buzón (issues). El código de la app vive aparte y puede ser público. */
     var repo: String
         get() = p.getString("repo", null) ?: "Enzohenr/bridge-buzon"

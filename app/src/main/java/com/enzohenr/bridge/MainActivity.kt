@@ -44,12 +44,21 @@ class MainActivity : Activity() {
     private var current = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        settings = Settings(this)
+        val theme = settings.theme
+        setTheme(when (theme) {
+            BridgeTheme.MINT -> R.style.Theme_Bridge_Dark
+            BridgeTheme.ICE -> R.style.Theme_Bridge_Ice
+            BridgeTheme.LAVENDER -> R.style.Theme_Bridge_Lavender
+            BridgeTheme.OLIVE -> R.style.Theme_Bridge_Olive
+            BridgeTheme.RED -> R.style.Theme_Bridge_Red
+            BridgeTheme.NAVBIE -> R.style.Theme_Bridge_NavBie
+        })
         super.onCreate(savedInstanceState)
         App.init(this)
-        settings = Settings(this)
-        ui = Ui(this)
+        ui = Ui(this, theme)
         // El puente solo se enciende con el botón: si el servicio no corre (tras actualizar o reiniciar), queda apagado.
-        if (settings.on && !BridgeService.running) settings.on = false
+        if (savedInstanceState == null && settings.on && !BridgeService.running) settings.on = false
 
         home = HomeTab(ui, settings) { select(SETTINGS) }
         tabs = listOf(
@@ -57,7 +66,14 @@ class MainActivity : Activity() {
             DevicesTab(ui, { select(EXPLORE) }, { scroll.scrollTo(0, 0) }),
             ExploreTab(ui) { if (current != EXPLORE) select(EXPLORE) else scroll.smoothScrollTo(0, 0) },
             LogTab(ui),
-            SettingsTab(ui, settings),
+            SettingsTab(ui, settings) { selected ->
+                if (App.explorer?.running == true) {
+                    ui.toast("Detén la exploración local antes de cambiar el tema.")
+                } else if (selected != settings.theme) {
+                    settings.theme = selected
+                    recreate()
+                }
+            },
         )
 
         bridgeStatus = ui.hint("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
@@ -75,7 +91,7 @@ class MainActivity : Activity() {
         ).apply { setPadding(0, 0, 0, ui.dp(8)) }
         bridgeStatus.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         val livePanel = ui.row(bridgeStatus, stopButton).apply {
-            background = ui.surface(ui.mintSurface)
+            background = ui.surface(ui.card)
             setPadding(ui.dp(12), ui.dp(2), ui.dp(6), ui.dp(2))
             minimumHeight = ui.dp(50)
         }
@@ -123,7 +139,9 @@ class MainActivity : Activity() {
             }
         }
         setContentView(root)
-        select(if (settings.hasToken) HOME else SETTINGS)
+        val restoredTab = savedInstanceState?.getInt("ui_tab", SETTINGS)
+        select(restoredTab?.takeIf { it in tabs.indices } ?: if (settings.hasToken) HOME else SETTINGS)
+        if (savedInstanceState != null) return
 
         // Permisos de Android: notificaciones y "Dispositivos cercanos" (Bluetooth)
         val wanted = ArrayList<String>()
@@ -134,6 +152,11 @@ class MainActivity : Activity() {
         }
         val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("ui_tab", current)
+        super.onSaveInstanceState(outState)
     }
 
     private fun select(i: Int) {
@@ -166,7 +189,7 @@ class MainActivity : Activity() {
 
     private fun updateBridgeStatus() {
         bridgeStatus.text = if (settings.on) "● Puente activo" else "○ Puente apagado"
-        bridgeStatus.setTextColor(if (settings.on) ui.accent else ui.grey)
+        bridgeStatus.setTextColor(if (settings.on) ui.green else ui.grey)
         stopButton.visibility = if (settings.on || App.devices.all().any { it.level == Level.INTERACTUAR }) View.VISIBLE else View.GONE
     }
 

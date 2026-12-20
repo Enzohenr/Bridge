@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import com.enzohenr.bridge.BridgeTheme
 
 /** Una pestaña de la pantalla principal. */
 interface Tab {
@@ -26,19 +27,21 @@ interface Tab {
 }
 
 /** Piezas de interfaz comunes (mismo estilo que NavBie: tarjetas oscuras, acento verde agua). */
-class Ui(val a: Activity) {
-    val bg = Color.parseColor("#101518")
-    val card = Color.parseColor("#192226")
-    val fieldColor = Color.parseColor("#263338")
-    val accent = Color.parseColor("#77E0BE")
-    val amber = Color.parseColor("#FFCB78")
-    val white = Color.WHITE
-    val grey = Color.parseColor("#AEBCC1")
-    val red = Color.parseColor("#FF9695")
-    val green = Color.parseColor("#77E0BE")
-    val mintSurface = Color.parseColor("#17332F")
-    val amberSurface = Color.parseColor("#362B1C")
-    val edge = Color.parseColor("#354347")
+class Ui(val a: Activity, theme: BridgeTheme = BridgeTheme.MINT) {
+    val bg = Color.parseColor(theme.bg)
+    val card = Color.parseColor(theme.card)
+    val fieldColor = Color.parseColor(theme.field)
+    val accent = Color.parseColor(theme.accent)
+    val action = Color.parseColor(theme.action)
+    val onAction = Color.parseColor(theme.onAction)
+    val amber = Color.parseColor(theme.amber)
+    val white = Color.parseColor(theme.text)
+    val grey = Color.parseColor(theme.muted)
+    val red = Color.parseColor(theme.stop)
+    val green = Color.parseColor("#A4D4B6")
+    val mintSurface = Color.parseColor(theme.selection)
+    val amberSurface = Color.parseColor(theme.amberSurface)
+    val edge = Color.parseColor(theme.edge)
 
     internal fun icon(glyph: Glyph, color: Int = accent, size: Int = 22) = BridgeIcon(glyph, color, dp(size))
 
@@ -77,7 +80,7 @@ class Ui(val a: Activity) {
 
     fun hint(s: String) = text(13f, grey, s = s)
 
-    fun mono(size: Float = 12f) = text(size, Color.parseColor("#C8D6E5")).apply { typeface = Typeface.MONOSPACE }
+    fun mono(size: Float = 12f) = text(size, grey).apply { typeface = Typeface.MONOSPACE }
 
     fun column(vararg views: View) = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -123,8 +126,8 @@ class Ui(val a: Activity) {
         textSize = 17f
         setTypeface(typeface, Typeface.BOLD)
         stateListAnimator = null
-        setTextColor(bg)
-        background = filled(accent, 24)
+        setTextColor(onAction)
+        background = filled(action, 24)
         minHeight = dp(54)
         layoutParams = full(10)
         setOnClickListener { onClick() }

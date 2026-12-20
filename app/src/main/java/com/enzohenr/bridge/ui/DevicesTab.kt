@@ -76,7 +76,7 @@ class DevicesTab(
         ui.primary("Buscar") { chooseSearch() }.apply {
             isAllCaps = false
             compoundDrawablePadding = ui.dp(6)
-            setCompoundDrawablesWithIntrinsicBounds(ui.icon(Glyph.SEARCH, ui.bg, 18), null, null, null)
+            setCompoundDrawablesWithIntrinsicBounds(ui.icon(Glyph.SEARCH, ui.onAction, 18), null, null, null)
             layoutParams = LinearLayout.LayoutParams(-2, -2)
         },
     ).apply { setPadding(0, ui.dp(3), 0, ui.dp(8)) }
@@ -377,7 +377,7 @@ class DevicesTab(
             ui.primary("Explorar registro") { showCatalog(d) }.apply {
                 isAllCaps = false
                 compoundDrawablePadding = ui.dp(7)
-                setCompoundDrawablesWithIntrinsicBounds(ui.icon(Glyph.SEARCH, ui.bg, 18), null, null, null)
+                setCompoundDrawablesWithIntrinsicBounds(ui.icon(Glyph.SEARCH, ui.onAction, 18), null, null, null)
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = ui.dp(10) }
             },
             ui.card(ui.fold("Avanzado", advanced), advanced).apply { background = ui.surface(ui.card) },
