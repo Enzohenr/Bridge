@@ -24,3 +24,7 @@ Hoja técnica en construcción, armada con Bridge 0.5 (red local) el 20-12-2026.
 | `RCKY32  ` | `OK` | Tecla de control remoto: volumen − (verificado en pantalla) |
 
 Pendiente: encendido desde apagado (`POWR1`), entradas, demás teclas `RCKY`.
+
+## Junto a un Roku Streaming Stick 4K (ECP, puerto 8060)
+Con "Control por apps móviles" en modo **Limitado**: `GET /query/active-app` responde; `GET /query/apps` → 403;
+`POST /keypress/Home` → 403; `POST /launch/<id>` → 204 (abre la app). Para teclas hace falta el modo Predeterminado.
