@@ -172,4 +172,22 @@ class FileShareTest {
         assertEquals(Reply.MAL_FORMADO, fs.importFile("x.pdf", "application/pdf", "x".toByteArray().inputStream()).code)
         assertEquals(listOf("Mi-foto-2.jpg", "Mi-foto.jpg"), fs.list().map { it.name })
     }
+
+    @Test fun sesionConUnaClaveYReportes() {
+        val fs = FileShare(tmp())
+        upload(fs, "a.html", "A".toByteArray())
+        upload(fs, "b.html", "B".toByteArray())
+        val d = fs.open(FileShare.ALL, "127.0.0.1", loop, 60, short = true).data as JSONObject
+        val key = d.getString("para_escribir").substringAfter('/').substringBefore('/')
+        assertTrue(d.getString("para_escribir").endsWith("/$key/"))
+        assertEquals("A", String(fetch(fs.port()!!, "/$key/a.html").third))
+        assertEquals("B", String(fetch(fs.port()!!, "/$key/b.html").third))
+        assertEquals(404, fetch(fs.port()!!, "/$key/../x.html").first)
+        assertEquals(404, fetch(fs.port()!!, "/$key/nada.html").first)
+        assertEquals(200, fetch(fs.port()!!, "/$key/_r?t=tecla%3D38%20(Arriba)").first)
+        val r = (fs.reports().data as JSONObject).getJSONArray("reportes")
+        assertEquals(1, r.length())
+        assertTrue(r.getString(0).endsWith("127.0.0.1 tecla=38 (Arriba)"))
+        fs.close()
+    }
 }

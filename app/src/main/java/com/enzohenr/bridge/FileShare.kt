@@ -37,8 +37,11 @@ class FileShare(
         const val MAX_IMPORT = 1024L * 1024 * 1024
         const val MAX_PARTS = 200
         const val MAX_FILES = 30
-        const val MAX_MINUTES = 30
+        const val MAX_MINUTES = 120
         const val DEFAULT_MINUTES = 10
+        /** Nombre especial para compartir toda la carpeta con una sola clave. */
+        const val ALL = "*"
+        const val MAX_REPORTS = 300
 
         /** Extensión → tipo. Solo medios que un reproductor de la casa puede mostrar. */
         val TYPES = mapOf(
@@ -89,11 +92,14 @@ class FileShare(
         }
     }
 
+    /** [name] == ALL: la clave abre cualquier archivo de la carpeta (sesión de pruebas: solo cambia el final de la dirección). */
     private class Shared(val token: String, val name: String, val allowed: String, val until: Long) {
         var hits = 0
     }
 
     private val shares = LinkedHashMap<String, Shared>()
+    /** Lo que las páginas compartidas reportan (GET /<clave>/_r?t=...), solo en memoria. */
+    private val reports = ArrayDeque<String>()
     private var server: ServerSocket? = null
     private var thread: Thread? = null
     private val busy = AtomicInteger()
@@ -204,7 +210,7 @@ class FileShare(
         val arr = JSONArray()
         for (f in list()) {
             arr.put(JSONObject().put("name", f.name).put("bytes", f.length()).put("tipo", typeOf(f.name)).put("sha256", if (f.length() <= MAX_FILE) sha256(f) else "(archivo grande)")
-                .put("compartido", JSONArray(shares.values.filter { it.name == f.name }.map {
+                .put("compartido", JSONArray(shares.values.filter { it.name == f.name || it.name == ALL }.map {
                     JSONObject().put("para", it.allowed).put("vence_en_s", (it.until - now()) / 1000).put("descargas", it.hits)
                 })))
         }
@@ -237,7 +243,7 @@ class FileShare(
      */
     @Synchronized
     fun share(name: String, allowed: String, bind: InetAddress, minutes: Int, short: Boolean = false): Reply {
-        refuseName(name)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
+        if (name != ALL) refuseName(name)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
         NetGuard.refuseAddress(allowed)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
         return open(name, allowed, bind, minutes, short)
     }
@@ -245,7 +251,7 @@ class FileShare(
     /** Igual que [share] pero sin revisar que [allowed] sea de la red local (las pruebas usan 127.0.0.1). */
     @Synchronized
     internal fun open(name: String, allowed: String, bind: InetAddress, minutes: Int, short: Boolean = false): Reply {
-        if (!fileOf(name).exists()) return Reply(Reply.ERROR, msg = "$name no está subido (usa put)")
+        if (name != ALL && !fileOf(name).exists()) return Reply(Reply.ERROR, msg = "$name no está subido (usa put)")
         expire()
         val s = server?.takeIf { !it.isClosed && it.inetAddress == bind } ?: run {
             stop()
@@ -259,11 +265,13 @@ class FileShare(
         } while (shares.containsKey(token))
         val until = now() + minutes.coerceIn(1, MAX_MINUTES) * 60_000L
         shares[token] = Shared(token, name, allowed, until)
-        val url = "http://${bind.hostAddress}:${s.localPort}/$token/$name"
-        val typed = "${bind.hostAddress}:${s.localPort}/$token/$name"
+        val tail = if (name == ALL) "" else name
+        val url = "http://${bind.hostAddress}:${s.localPort}/$token/$tail"
+        val typed = "${bind.hostAddress}:${s.localPort}/$token/$tail"
         log("compartiendo $name con $allowed hasta ${minutes.coerceIn(1, MAX_MINUTES)} min")
-        return Reply(Reply.OK, JSONObject().put("url", url).put("para_escribir", typed).put("para", allowed).put("tipo", typeOf(name))
-            .put("bytes", fileOf(name).length()).put("vence_en_s", (until - now()) / 1000))
+        return Reply(Reply.OK, JSONObject().put("url", url).put("para_escribir", typed).put("para", allowed)
+            .apply { if (name == ALL) put("archivos", JSONArray(list().map { it.name })) else put("tipo", typeOf(name)).put("bytes", fileOf(name).length()) }
+            .put("vence_en_s", (until - now()) / 1000))
     }
 
     /** Deja de compartir todo y apaga el servidor. */
@@ -357,14 +365,16 @@ class FileShare(
         val segs = req.path.substringBefore('?').trimStart('/').split('/')
         val shared = synchronized(this) {
             expire()
-            if (segs.size == 2) shares[segs[0]]?.takeIf { it.name == segs[1] } else null
+            if (segs.size == 2) shares[segs[0]]?.takeIf { it.name == segs[1] || it.name == ALL } else null
         }
         if (shared == null) return status(out, 404, "Not Found")
         if (shared.allowed != from) {
-            log("descarga rechazada: $from pidió ${shared.name} (solo para ${shared.allowed})")
+            log("descarga rechazada: $from pidió ${segs[1]} (solo para ${shared.allowed})")
             return status(out, 403, "Forbidden")
         }
-        val f = fileOf(shared.name)
+        if (segs[1] == "_r") return report(out, from, req.path.substringAfter('?', ""))
+        if (refuseName(segs[1]) != null) return status(out, 404, "Not Found")
+        val f = fileOf(segs[1])
         if (!f.exists()) return status(out, 404, "Not Found")
         val len = f.length()
         var start = 0L
@@ -407,6 +417,28 @@ class FileShare(
             log("$from descargó ${f.name} (${end - start + 1} bytes)")
         }
         out.flush()
+    }
+
+    /** Una página compartida reporta algo (p. ej. qué tecla llegó): queda en memoria y en el Registro. */
+    private fun report(out: OutputStream, from: String, query: String) {
+        val raw = query.split('&').firstOrNull { it.startsWith("t=") }?.substring(2).orEmpty()
+        val decoded = try { java.net.URLDecoder.decode(raw, "UTF-8") } catch (_: Exception) { raw }
+        val text = decoded.filter { it >= ' ' }.take(2000)
+        if (text.isNotEmpty()) {
+            val line = "${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(now()))} $from $text"
+            synchronized(this) { reports.addLast(line); while (reports.size > MAX_REPORTS) reports.removeFirst() }
+            log("página: ${text.take(200)}")
+        }
+        out.write("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nCache-Control: no-store\r\nConnection: close\r\n\r\nok".toByteArray(Charsets.US_ASCII))
+        out.flush()
+    }
+
+    /** Lo último que reportaron las páginas (más nuevo al final). */
+    @Synchronized
+    fun reports(max: Int = 100, clear: Boolean = false): Reply {
+        val lines = reports.toList().takeLast(max.coerceIn(1, MAX_REPORTS))
+        if (clear) reports.clear()
+        return Reply(Reply.OK, JSONObject().put("reportes", JSONArray(lines)))
     }
 
     private fun status(out: OutputStream, code: Int, text: String) {

@@ -43,8 +43,8 @@ import javax.net.ssl.X509TrustManager
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
     override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
-        "put", "files", "drop", "share", "unshare")
-    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare")
+        "put", "files", "drop", "share", "unshare", "reports")
+    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports")
     override val listenOps = setOf("info", "ports", "get", "open", "read", "close")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
@@ -92,6 +92,7 @@ class NetTransport(private val ctx: Context) : Transport {
             "files" -> return fileShare.files()
             "drop" -> return fileShare.drop(cmd.args)
             "unshare" -> return fileShare.unshare()
+            "reports" -> return fileShare.reports(cmd.args.optInt("max", 100), cmd.args.optBoolean("clear", false))
         }
         val net = wifiNetwork() ?: return Reply(Reply.ERROR, msg = "el celular no está conectado a un Wi-Fi")
         if (cmd.op == "local") return local(net)
