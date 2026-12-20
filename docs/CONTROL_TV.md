@@ -14,3 +14,6 @@ Prueba presencial 2026-12-20: la Sharp confirmó por transporte y Enzo vio las c
 El mando usa una cruceta compacta con OK al centro, encendido/Fuente/reposo arriba y volumen/silencio abajo. La revisión 2 de la APK de prueba instala encima de «Bridge · Prueba mando» con el mismo ID y certificado; no toca Bridge oficial ni recupera la configuración de otras APK.
 
 Prueba visual v3: panel oscuro con la paleta activa de Bridge, cruceta en un aro, Fuente arriba y balancín de volumen abajo. Se conservan los controles de energía explícitos de v2: todavía no hay evidencia de que una tecla única despierte esta Sharp de forma fiable cuando su Wi-Fi deja de responder en reposo. No hay sondeo de energía ni órdenes nuevas, y el mando no ejecuta nada al abrir. Verificar la apariencia y los controles usando primero la demo (sin red), antes de repetir una prueba con la TV.
+
+## Bridge 0.7.0
+La versión oficial mantiene el ID de instalación y las seis paletas. El mando de TV entra por **Aparatos → ficha de la TV → Control remoto**. Requiere selección de perfil cuando no se reconoce el modelo y «Interactuar» para pulsar teclas. Apagar y Encender siguen separados; el encendido por red no está garantizado tras reposo prolongado. No incluye consultas de firmware ni extracción. La edición de prueba conserva una instalación distinta.

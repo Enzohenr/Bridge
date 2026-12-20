@@ -44,6 +44,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -n "$APKSIGNER"
+          # Reject an unsigned build or a debug certificate before touching releases.
+          CERT="$("$APKSIGNER" verify --print-certs "Bridge-$V.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          if [ "$CERT" != "381ca88cbda5cf685bbc26cf71a408a965c4ccfcfd617c4f4cb5aaeead211bfc" ]; then
+            echo "::error::La firma no coincide con Bridge oficial 0.6.0; no se publica."
+            exit 1
+          fi
           NOTES="Instalar: descarga Bridge-$V.apk y ábrelo. Se instala encima de la versión anterior."
           if gh release view "v$V" >/dev/null 2>&1; then
             gh release upload "v$V" "Bridge-$V.apk" Bridge.apk --clobber
