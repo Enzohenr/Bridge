@@ -67,11 +67,15 @@ y la tele en **Interactuar**. Después de activarlos: «Alexa, descubre disposit
 | Volumen abajo | lee `VOLM????` y fija `VOLM` actual − N (tope 0) | nada | 49404 |
 | Roku | `IAVD<n>` (HDMI elegido, por defecto 1) | nada | 49405 |
 | Play | `IAVD<n>` (HDMI elegido, por defecto 2) | nada | 49406 |
-| Música | Roku: `POST /launch/837` (YouTube); tele: `POWR1` y `IAVD` del Roku, con reintentos | Roku: `POST /keypress/Home` (o nada, según Ajustes) | 49407 |
+| Música | Roku: `Home`, 3 s, `POST /launch/837?contentId=<video>`; tele: `POWR1` y `IAVD` del Roku, con reintentos | Roku: `POST /keypress/Home` (o nada, según Ajustes) | 49407 |
+| Siguiente | Roku: `Select`, `Right`, `Select` (1 s entre teclas) | nada | 49408 |
+| Pausa | Roku: `Play` si está sonando | Roku: `Play` si está en pausa | 49409 |
+| Anterior | Roku: `Select`, `Left`, `Select`, `Select` | nada | 49410 |
+| Reiniciar | Roku: `Select`, `Left`, `Select` | nada | 49411 |
 
 - El Echo busca con `ssdp:all` y `upnp:rootdevice` (escuchado con la 0.8.5) y Bridge le contesta directo, solo a IPs locales.
 - Cada aparato tiene puerto y serie fijos: Alexa lo reconoce aunque cambie el nombre.
-- Los de un paso (volumen, Roku, Play) vuelven a «apagado» para que la próxima orden los dispare otra vez.
+- Los de un paso (volumen, Roku, Play, Siguiente, Anterior, Reiniciar) vuelven a «apagado» para que la próxima orden los dispare otra vez.
 - Cada orden queda en el Registro y en el catálogo de la tele con «origen: Alexa». «Cortar todo» los apaga.
 - Límites: el encendido por red falla si la tele lleva mucho rato en reposo; cualquiera en la casa puede usarlos.
 
@@ -86,3 +90,18 @@ fija el nuevo con una sola orden `VOLMnn`. Si la tele no contesta la consulta, B
 Abre YouTube en el Roku (control por red en el puerto 8060; la app 837 se leyó de `/query/apps` el 28 dic 2026)
 y lleva la tele a la entrada del Roku. No manda Play: la app abre en su inicio. Necesita el Roku en **Interactuar**.
 Al apagar vuelve al inicio del Roku, o no hace nada si así se elige en Ajustes. Solo dos órdenes fijas al Roku.
+
+### Música, saltos y pausa (0.9.3)
+
+Probado con Enzo frente a la tele el 28 dic 2026:
+
+- El enlace directo a un video solo funciona con YouTube cerrado: Bridge manda `Home`, espera 3 s y abre el video.
+  Una lista de reproducción no sirve («video no disponible»). El video se elige en Ajustes pegando su enlace;
+  por defecto es la mezcla larga `M5izTDJOw50`.
+- `Play` alterna pausa y seguir. Pausa mira antes `/query/media-player` para no alternar al revés.
+- `Fwd` y `Right` solos no saltan de canción (adelantan dentro de la misma). Con la barra de controles sí:
+  OK la muestra con Pausa marcado, a la derecha está Siguiente y a la izquierda Atrás.
+- Atrás una vez reinicia la canción; dos veces seguidas vuelve a la anterior.
+- Si la canción quedó en pausa al terminar un salto, Bridge manda `Play`. Si no hay nada sonando, no manda teclas.
+- Órdenes permitidas al Roku: `Home`, `Select`, `Right`, `Left`, `Play`, abrir un video en YouTube y leer el estado
+  del reproductor. Nada más.

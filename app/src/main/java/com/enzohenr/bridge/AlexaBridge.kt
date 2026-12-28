@@ -24,7 +24,11 @@ enum class AlexaKind(val key: String, val defaultName: String, val label: String
     VOL_DOWN("vol_abajo", "Volumen abajo", "Bajar el volumen", 49404, true),
     ROKU("roku", "Roku", "Cambiar a la entrada del Roku", 49405, true),
     PLAY("play", "Play", "Cambiar a la entrada de la Play", 49406, true),
-    MUSICA("musica", "Música", "Abrir YouTube en el Roku", 49407, false);
+    MUSICA("musica", "Música", "Poner música de YouTube en el Roku", 49407, false),
+    SIGUIENTE("siguiente", "Siguiente", "Pasar a la siguiente canción en el Roku", 49408, true),
+    PAUSA("pausa", "Pausa", "Pausar / seguir la música del Roku", 49409, false),
+    ANTERIOR("anterior", "Anterior", "Volver a la canción anterior en el Roku", 49410, true),
+    REINICIAR("reiniciar", "Reiniciar", "Empezar de nuevo la canción en el Roku", 49411, true);
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key }
@@ -39,17 +43,21 @@ data class AlexaDevice(
     val kind: AlexaKind, val name: String, val enabled: Boolean = true, val hdmi: Int = 0, val steps: Int = 0,
     /** Solo Música: al apagar, volver al inicio del Roku (true) o no hacer nada (false). */
     val offHome: Boolean = true,
+    /** Solo Música: id del video de YouTube que se abre (11 caracteres). */
+    val video: String = "",
 ) {
     val serial: String get() = AlexaBridge.serial(kind.key)
     val usesInput: Boolean get() = kind == AlexaKind.ROKU || kind == AlexaKind.PLAY
     val usesSteps: Boolean get() = kind == AlexaKind.VOL_UP || kind == AlexaKind.VOL_DOWN
     val usesRoku: Boolean get() = kind == AlexaKind.MUSICA
+    /** Aparatos que mandan órdenes al Roku (necesitan el Roku en Interactuar). */
+    val needsRoku: Boolean get() = kind == AlexaKind.MUSICA || kind == AlexaKind.SIGUIENTE || kind == AlexaKind.PAUSA || kind == AlexaKind.ANTERIOR || kind == AlexaKind.REINICIAR
 
     fun toJson(): JSONObject = JSONObject().put("key", kind.key).put("nombre", name).put("activo", enabled)
         .apply {
             if (usesInput) put("hdmi", hdmi)
             if (usesSteps) put("pasos", steps)
-            if (usesRoku) put("al_apagar", if (offHome) "inicio" else "nada")
+            if (usesRoku) { put("al_apagar", if (offHome) "inicio" else "nada"); put("video", video) }
         }
 
     companion object {
@@ -59,11 +67,27 @@ data class AlexaDevice(
         /** App de YouTube en el Roku de la casa (leída de /query/apps el 28 dic 2026). */
         const val ROKU_APP_ID = "837"
         const val ROKU_APP_NAME = "YouTube"
+        /** Mezcla larga elegida por Enzo el 28 dic 2026. */
+        const val DEFAULT_VIDEO = "M5izTDJOw50"
+        private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+
+        /**
+         * Id de video de un enlace de YouTube (youtu.be/ID, watch?v=ID, shorts/ID, music.youtube.com) o del id solo.
+         * Devuelve null si no se reconoce.
+         */
+        fun videoId(input: String): String? {
+            val t = input.trim()
+            if (VIDEO_ID.matches(t)) return t
+            val m = Regex("^(?:https?://)?(?:www\\.|m\\.|music\\.)?(?:youtu\\.be/|youtube\\.com/(?:watch\\?(?:[^#]*&)?v=|shorts/|embed/|live/))([A-Za-z0-9_-]{11})(?:[?&#/].*)?$", RegexOption.IGNORE_CASE)
+                .find(t) ?: return null
+            return m.groupValues[1]
+        }
 
         fun defaults(): List<AlexaDevice> = AlexaKind.entries.map {
             AlexaDevice(it, it.defaultName, true,
                 hdmi = when (it) { AlexaKind.ROKU -> 1; AlexaKind.PLAY -> 2; else -> 0 },
-                steps = if (it == AlexaKind.VOL_UP || it == AlexaKind.VOL_DOWN) DEFAULT_STEPS else 0)
+                steps = if (it == AlexaKind.VOL_UP || it == AlexaKind.VOL_DOWN) DEFAULT_STEPS else 0,
+                video = if (it == AlexaKind.MUSICA) DEFAULT_VIDEO else "")
         }
 
         /** Lee la configuración guardada; lo que falte o esté mal vuelve al valor de fábrica. */
@@ -79,7 +103,8 @@ data class AlexaDevice(
                 val hdmi = o.optInt("hdmi", d.hdmi).let { if (d.usesInput && it in 1..4) it else d.hdmi }
                 val steps = o.optInt("pasos", d.steps).let { if (d.usesSteps && it in 1..MAX_STEPS) it else d.steps }
                 val offHome = if (d.usesRoku) o.optString("al_apagar", "inicio") != "nada" else d.offHome
-                d.copy(name = name, enabled = o.optBoolean("activo", true), hdmi = hdmi, steps = steps, offHome = offHome)
+                val video = if (d.usesRoku) videoId(o.optString("video", "")) ?: d.video else d.video
+                d.copy(name = name, enabled = o.optBoolean("activo", true), hdmi = hdmi, steps = steps, offHome = offHome, video = video)
             }.let { list ->
                 // Nombres repetidos: el segundo vuelve al de fábrica.
                 val seen = HashSet<String>()

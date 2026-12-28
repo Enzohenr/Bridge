@@ -49,14 +49,14 @@ class AlexaBridgeTest {
         assertTrue(bridge.answerSearch(search("ssdp:all"), "192.168.1.97").isEmpty())
         startAll()
         val r = bridge.answerSearch(search("ssdp:all"), "192.168.1.97")
-        assertEquals(14, r.size)
+        assertEquals(22, r.size)
         assertTrue(r.all { it.startsWith("HTTP/1.1 200 OK\r\n") && it.endsWith("\r\n\r\n") })
         assertTrue(r.any { "LOCATION: http://192.168.1.90:49401/setup.xml" in it })
         assertTrue(r.any { "USN: uuid:Socket-1_0-${AlexaBridge.serial("tele")}::urn:Belkin:device:**" in it })
         assertTrue(bridge.answerSearch(search("ssdp:all"), "8.8.8.8").isEmpty())
         assertTrue(bridge.answerSearch(search("ssdp:all"), "192.168.1.90").isEmpty())
         config = config.map { if (it.kind == AlexaKind.PLAY) it.copy(enabled = false) else it }
-        assertEquals(6, bridge.answerSearch(search("upnp:rootdevice"), "192.168.1.97").size)
+        assertEquals(10, bridge.answerSearch(search("upnp:rootdevice"), "192.168.1.97").size)
         assertEquals(1, logs.count { it.startsWith("Alexa: 192.168.1.97") })
     }
 
@@ -131,6 +131,11 @@ class AlexaBridgeTest {
         assertTrue(AlexaDevice.parse(null).first { it.kind == AlexaKind.MUSICA }.offHome)
         assertEquals("Música", AlexaDevice.parse(null).first { it.kind == AlexaKind.MUSICA }.name)
         assertEquals(49407, AlexaKind.MUSICA.port)
+        assertEquals((49401..49411).toList(), AlexaKind.entries.map { it.port })
+        val roku = AlexaDevice.defaults().filter { it.needsRoku }.map { it.kind }
+        assertEquals(listOf(AlexaKind.MUSICA, AlexaKind.SIGUIENTE, AlexaKind.PAUSA, AlexaKind.ANTERIOR, AlexaKind.REINICIAR), roku)
+        assertFalse(AlexaKind.PAUSA.momentary)
+        assertTrue(AlexaKind.SIGUIENTE.momentary && AlexaKind.ANTERIOR.momentary && AlexaKind.REINICIAR.momentary)
         assertEquals(5, AlexaDevice.parse(null).first { it.kind == AlexaKind.VOL_UP }.steps)
         val eight = AlexaDevice.toJson(AlexaDevice.defaults().map { if (it.kind == AlexaKind.VOL_UP) it.copy(steps = 8) else it })
         assertEquals(8, AlexaDevice.parse(eight).first { it.kind == AlexaKind.VOL_UP }.steps)
@@ -163,5 +168,21 @@ class AlexaBridgeTest {
         bridge.stop()
         assertTrue(srv.isClosed)
         assertTrue(ssdp.isClosed)
+    }
+
+    @Test fun videoDeMusica() {
+        assertEquals("M5izTDJOw50", AlexaDevice.parse(null).first { it.kind == AlexaKind.MUSICA }.video)
+        assertEquals("M5izTDJOw50", AlexaDevice.videoId("https://youtu.be/M5izTDJOw50?si=LF3Ycirj7-vPYG7e"))
+        assertEquals("60-LAr6y-L0", AlexaDevice.videoId("https://www.youtube.com/watch?v=60-LAr6y-L0&list=PLAVNTwblTSMI"))
+        assertEquals("60-LAr6y-L0", AlexaDevice.videoId("https://music.youtube.com/watch?v=60-LAr6y-L0"))
+        assertEquals("abcdefghijk", AlexaDevice.videoId("youtube.com/shorts/abcdefghijk"))
+        assertEquals("M5izTDJOw50", AlexaDevice.videoId("  M5izTDJOw50 "))
+        assertNull(AlexaDevice.videoId("https://youtube.com/playlist?list=PLAVNTwblTSMI"))
+        assertNull(AlexaDevice.videoId("https://example.com/watch?v=M5izTDJOw50"))
+        assertNull(AlexaDevice.videoId("M5izTDJOw50&x=1"))
+        val saved = AlexaDevice.toJson(AlexaDevice.defaults().map { if (it.kind == AlexaKind.MUSICA) it.copy(video = "60-LAr6y-L0") else it })
+        assertEquals("60-LAr6y-L0", AlexaDevice.parse(saved).first { it.kind == AlexaKind.MUSICA }.video)
+        val bad = AlexaDevice.toJson(AlexaDevice.defaults().map { if (it.kind == AlexaKind.MUSICA) it.copy(video = "no sirve") else it })
+        assertEquals("M5izTDJOw50", AlexaDevice.parse(bad).first { it.kind == AlexaKind.MUSICA }.video)
     }
 }

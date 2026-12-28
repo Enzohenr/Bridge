@@ -96,13 +96,17 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
 
     private fun act(d: AlexaDevice, on: Boolean, from: String): Boolean {
         if (d.kind == AlexaKind.MUSICA) return music(d, on, from)
+        if (d.kind == AlexaKind.SIGUIENTE) return if (on) songJump(d, from, NEXT_KEYS) else true
+        if (d.kind == AlexaKind.ANTERIOR) return if (on) songJump(d, from, PREVIOUS_KEYS) else true
+        if (d.kind == AlexaKind.REINICIAR) return if (on) songJump(d, from, RESTART_KEYS) else true
+        if (d.kind == AlexaKind.PAUSA) return pause(d, on, from)
         val keys: List<TvKey> = when (d.kind) {
             AlexaKind.TELE -> listOf(if (on) TvKey.POWER_ON else TvKey.STANDBY)
             AlexaKind.SILENCIO -> listOf(if (on) TvKey.MUTE_ON else TvKey.MUTE_OFF)
             AlexaKind.VOL_UP -> if (on) List(d.steps.coerceIn(1, AlexaDevice.MAX_STEPS)) { TvKey.VOL_UP } else emptyList()
             AlexaKind.VOL_DOWN -> if (on) List(d.steps.coerceIn(1, AlexaDevice.MAX_STEPS)) { TvKey.VOL_DOWN } else emptyList()
             AlexaKind.ROKU, AlexaKind.PLAY -> if (on) listOfNotNull(hdmiKey(d.hdmi)) else emptyList()
-            AlexaKind.MUSICA -> emptyList()
+            AlexaKind.MUSICA, AlexaKind.SIGUIENTE, AlexaKind.PAUSA, AlexaKind.ANTERIOR, AlexaKind.REINICIAR -> emptyList()
         }
         if (keys.isEmpty()) return true
         val tv = targetTv()
@@ -164,8 +168,9 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
         .firstOrNull { it.level == Level.INTERACTUAR }
 
     /**
-     * Encender: abre YouTube en el Roku y, en segundo plano, enciende la tele y la pasa a la entrada del Roku.
-     * Apagar: vuelve al inicio del Roku (o nada, según Ajustes). Nunca manda Play: la app abre en su inicio.
+     * Encender: lleva el Roku a su inicio y, en segundo plano, espera 3 s, abre el video elegido en YouTube
+     * (desde cero YouTube lo reproduce sin pedir perfil; con la app ya abierta ignora la orden), enciende la tele
+     * y la pasa a la entrada del Roku. Apagar: vuelve al inicio del Roku (o nada, según Ajustes).
      */
     private fun music(d: AlexaDevice, on: Boolean, from: String): Boolean {
         if (!on && !d.offHome) return true
@@ -174,7 +179,76 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
             EventLog.add("bloqueo", "Alexa pidió «${d.name}», pero no hay un Roku en Interactuar")
             return false
         }
-        val path = if (on) "/launch/${AlexaDevice.ROKU_APP_ID}" else "/keypress/Home"
+        val ok = rokuStep(d, on, from, roku, HOME_PATH)
+        if (ok && on) {
+            val video = AlexaDevice.videoId(d.video) ?: AlexaDevice.DEFAULT_VIDEO
+            val hdmi = devices().firstOrNull { it.kind == AlexaKind.ROKU }?.hdmi ?: 1
+            Thread({
+                Thread.sleep(3000)
+                rokuStep(d, true, from, roku, launchPath(video))
+                tvToRoku(d, from, hdmi)
+            }, "alexa-musica").apply { isDaemon = true; start() }
+        }
+        return ok
+    }
+
+    /** Estado del reproductor del Roku: "play", "pause", "close"… o null si no contesta. */
+    private fun rokuPlayer(address: String): String? =
+        rokuGet(address, PLAYER_PATH)?.let { Regex("state=\"(\\w+)\"").find(it)?.groupValues?.get(1) }
+
+    private fun rokuOrError(d: AlexaDevice): Device? = targetRoku() ?: run {
+        EventLog.add("bloqueo", "Alexa pidió «${d.name}», pero no hay un Roku en Interactuar")
+        null
+    }
+
+    /**
+     * Salta de canción en YouTube con la barra de controles (probado con Enzo el 28 dic 2026):
+     * Siguiente = OK (muestra la barra, con Pausa marcado), Derecha, OK.
+     * Reiniciar = OK, Izquierda, OK (vuelve al inicio de la canción).
+     * Anterior = lo mismo y otro OK enseguida (pasa a la anterior).
+     * Si la barra ya estaba a la vista, el primer OK pausa, pero la flecha igual llega al botón; al final, si
+     * quedó en pausa, se manda Play para que siga sonando.
+     */
+    private fun songJump(d: AlexaDevice, from: String, keys: List<Pair<String, Long>>): Boolean {
+        val roku = rokuOrError(d) ?: return false
+        val state = rokuPlayer(roku.address)
+        if (state == null) {
+            EventLog.add("error", "Alexa: «${d.name}» · el Roku no contesta")
+            return false
+        }
+        if (state != "play" && state != "pause") {
+            EventLog.add("info", "Alexa: «${d.name}» · no hay música sonando en el Roku ($state)")
+            return true
+        }
+        Thread({
+            synchronized(actLock) {
+                for ((k, wait) in keys) {
+                    Thread.sleep(wait)
+                    if (!rokuStep(d, true, from, roku, "/keypress/$k")) return@synchronized
+                }
+                Thread.sleep(1500)
+                if (rokuPlayer(roku.address) == "pause") rokuStep(d, true, from, roku, "/keypress/Play")
+            }
+        }, "alexa-salto").apply { isDaemon = true; start() }
+        return true
+    }
+
+    /** Pausa (encender) o seguir (apagar), mirando antes el estado para no alternar al revés. */
+    private fun pause(d: AlexaDevice, on: Boolean, from: String): Boolean = synchronized(actLock) {
+        val roku = rokuOrError(d) ?: return false
+        val state = rokuPlayer(roku.address) ?: run {
+            EventLog.add("error", "Alexa: «${d.name}» · el Roku no contesta")
+            return false
+        }
+        val needsPress = (on && state == "play") || (!on && state == "pause")
+        if (!needsPress) {
+            EventLog.add("info", "Alexa: «${d.name}» · ya estaba ${if (state == "pause") "en pausa" else state}")
+            return true
+        }
+        rokuStep(d, on, from, roku, "/keypress/Play")
+    }
+
+    private fun rokuStep(d: AlexaDevice, on: Boolean, from: String, roku: Device, path: String): Boolean {
         val code = rokuPost(roku.address, path)
         val ok = code in 200..299
         App.catalog.add(roku.id, JSONObject()
@@ -183,10 +257,6 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
                 .put("roku", path).put("desde", from))
             .put("code", if (ok) "OK" else "ERROR").put("msg", "HTTP $code"))
         EventLog.add(if (ok) "info" else "error", "Alexa: «${d.name}» · Roku $path · " + if (ok) "OK" else "falló (HTTP $code)")
-        if (ok && on) {
-            val hdmi = devices().firstOrNull { it.kind == AlexaKind.ROKU }?.hdmi ?: 1
-            Thread({ tvToRoku(d, from, hdmi) }, "alexa-musica").apply { isDaemon = true; start() }
-        }
         return ok
     }
 
@@ -208,10 +278,10 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
         EventLog.add("error", "Alexa: «${d.name}» · la tele no cambió a HDMI $hdmi")
     }
 
-    /** POST fijo al control por red del Roku (puerto 8060). Solo abrir YouTube o ir al inicio. */
+    /** POST fijo al control por red del Roku (puerto 8060). Solo abrir un video en YouTube o ir al inicio. */
     @Suppress("DEPRECATION")
     private fun rokuPost(address: String, path: String): Int {
-        if (path != "/launch/${AlexaDevice.ROKU_APP_ID}" && path != "/keypress/Home") return -1
+        if (path !in KEY_PATHS && !LAUNCH_PATH.matches(path)) return -1
         if (NetGuard.refuseAddress(address) != null) return -1
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return -1
         val net = cm.allNetworks.firstOrNull { n ->
@@ -235,8 +305,39 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
         }
     }
 
+    /** GET de solo lectura al Roku: únicamente el estado del reproductor. */
+    @Suppress("DEPRECATION")
+    private fun rokuGet(address: String, path: String): String? {
+        if (path != PLAYER_PATH || NetGuard.refuseAddress(address) != null) return null
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
+        val net = cm.allNetworks.firstOrNull { n ->
+            cm.getNetworkCapabilities(n)?.let {
+                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            } == true
+        } ?: return null
+        return try {
+            val c = net.openConnection(java.net.URL("http://$address:8060$path")) as java.net.HttpURLConnection
+            c.connectTimeout = 2000
+            c.readTimeout = 3000
+            val body = if (c.responseCode in 200..299) c.inputStream.use { it.readBytes().take(8192).toByteArray().toString(Charsets.UTF_8) } else null
+            c.disconnect()
+            body
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     companion object {
         const val KEY_GAP_MS = 700L
+        const val HOME_PATH = "/keypress/Home"
+        const val PLAYER_PATH = "/query/media-player"
+        private val KEY_PATHS = setOf(HOME_PATH, "/keypress/Select", "/keypress/Right", "/keypress/Left", "/keypress/Play")
+        /** Tecla y espera antes de mandarla (ms). */
+        val NEXT_KEYS = listOf("Select" to 0L, "Right" to 1000L, "Select" to 1000L)
+        val RESTART_KEYS = listOf("Select" to 0L, "Left" to 1000L, "Select" to 1000L)
+        val PREVIOUS_KEYS = listOf("Select" to 0L, "Left" to 1000L, "Select" to 1000L, "Select" to 800L)
+        private val LAUNCH_PATH = Regex("^/launch/${AlexaDevice.ROKU_APP_ID}\\?contentId=[A-Za-z0-9_-]{11}&mediaType=video$")
+        fun launchPath(video: String) = "/launch/${AlexaDevice.ROKU_APP_ID}?contentId=$video&mediaType=video"
     }
 
     private fun hdmiKey(n: Int) = when (n) { 1 -> TvKey.HDMI1; 2 -> TvKey.HDMI2; 3 -> TvKey.HDMI3; 4 -> TvKey.HDMI4; else -> null }
