@@ -63,8 +63,8 @@ y la tele en **Interactuar**. Después de activarlos: «Alexa, descubre disposit
 |---|---|---|---|
 | Tele | `POWR1` | `POWR0` | 49401 |
 | Silencio | `MUTE1` | `MUTE2` | 49402 |
-| Volumen arriba | `RCKY33` ×3 | nada | 49403 |
-| Volumen abajo | `RCKY32` ×3 | nada | 49404 |
+| Volumen arriba | lee `VOLM????` y fija `VOLM` actual + N (N en Ajustes, 1–10, por defecto 5; tope 60) | nada | 49403 |
+| Volumen abajo | lee `VOLM????` y fija `VOLM` actual − N (tope 0) | nada | 49404 |
 | Roku | `IAVD<n>` (HDMI elegido, por defecto 1) | nada | 49405 |
 | Play | `IAVD<n>` (HDMI elegido, por defecto 2) | nada | 49406 |
 
@@ -73,3 +73,9 @@ y la tele en **Interactuar**. Después de activarlos: «Alexa, descubre disposit
 - Los de un paso (volumen, Roku, Play) vuelven a «apagado» para que la próxima orden los dispare otra vez.
 - Cada orden queda en el Registro y en el catálogo de la tele con «origen: Alexa». «Cortar todo» los apaga.
 - Límites: el encendido por red falla si la tele lleva mucho rato en reposo; cualquiera en la casa puede usarlos.
+
+### Volumen exacto (0.9.1)
+
+El 28 dic 2026, tres `RCKY33` seguidos (~300 ms entre sí) subieron un solo paso: la tele junta las teclas de volumen
+que llegan muy juntas. La consulta `VOLM????` sí responde (contestó `27`), así que Volumen arriba/abajo lee el volumen y
+fija el nuevo con una sola orden `VOLMnn`. Si la tele no contesta la consulta, Bridge usa teclas con 0,7 s de pausa.

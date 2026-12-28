@@ -94,12 +94,12 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
         .filter { it.transport == "net" && App.tvRemote.profile(it) != null }
         .firstOrNull { it.level == Level.INTERACTUAR }
 
-    private fun act(d: AlexaDevice, on: Boolean, from: String): Boolean = synchronized(actLock) {
+    private fun act(d: AlexaDevice, on: Boolean, from: String): Boolean {
         val keys: List<TvKey> = when (d.kind) {
             AlexaKind.TELE -> listOf(if (on) TvKey.POWER_ON else TvKey.STANDBY)
             AlexaKind.SILENCIO -> listOf(if (on) TvKey.MUTE_ON else TvKey.MUTE_OFF)
-            AlexaKind.VOL_UP -> if (on) List(3) { TvKey.VOL_UP } else emptyList()
-            AlexaKind.VOL_DOWN -> if (on) List(3) { TvKey.VOL_DOWN } else emptyList()
+            AlexaKind.VOL_UP -> if (on) List(d.steps.coerceIn(1, AlexaDevice.MAX_STEPS)) { TvKey.VOL_UP } else emptyList()
+            AlexaKind.VOL_DOWN -> if (on) List(d.steps.coerceIn(1, AlexaDevice.MAX_STEPS)) { TvKey.VOL_DOWN } else emptyList()
             AlexaKind.ROKU, AlexaKind.PLAY -> if (on) listOfNotNull(hdmiKey(d.hdmi)) else emptyList()
         }
         if (keys.isEmpty()) return true
@@ -108,9 +108,41 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
             EventLog.add("bloqueo", "Alexa pidió «${d.name}», pero no hay una tele compatible en Interactuar")
             return false
         }
+        if (d.usesSteps) return synchronized(actLock) { volume(d, from, tv, keys) }
+        return synchronized(actLock) { pressAll(d, on, from, tv, keys) }
+    }
+
+    /**
+     * Volumen exacto: lee el actual y fija actual ± pasos de una sola vez (VOLM). Si la tele no contesta
+     * la consulta, cae a teclas con pausa, que siguen solas para que Alexa reciba el OK al tiro.
+     */
+    private fun volume(d: AlexaDevice, from: String, tv: Device, keys: List<TvKey>): Boolean {
+        val delta = if (d.kind == AlexaKind.VOL_UP) keys.size else -keys.size
+        val r = App.tvRemote.adjustVolume(tv.id, delta)
+        App.catalog.add(tv.id, JSONObject()
+            .put("tipo", "interactuar").put("op", "alexa").put("origen", "Alexa")
+            .put("args", JSONObject().put("aparato", d.name).put("orden", "encender").put("volumen_de", r.from ?: JSONObject.NULL)
+                .put("volumen_a", r.to ?: JSONObject.NULL).put("pasos", delta).put("desde", from))
+            .put("code", r.outcome.name).put("msg", r.outcome.message))
+        if (r.outcome == TvOutcome.OK) {
+            EventLog.add("info", "Alexa: «${d.name}» · volumen ${r.from} → ${r.to}")
+            return true
+        }
+        if (r.from == null && r.outcome == TvOutcome.NO_ACK) {
+            EventLog.add("info", "Alexa: «${d.name}» · la tele no dijo su volumen; uso ${keys.size} teclas con pausa")
+            Thread({ synchronized(actLock) { pressAll(d, true, from, tv, keys) } }, "alexa-pasos").apply { isDaemon = true; start() }
+            return true
+        }
+        EventLog.add("error", "Alexa: «${d.name}» · ${r.outcome.message}")
+        return false
+    }
+
+    private fun pressAll(d: AlexaDevice, on: Boolean, from: String, tv: Device, keys: List<TvKey>): Boolean {
         var ok = true
         for ((i, k) in keys.withIndex()) {
-            if (i > 0) Thread.sleep(250)
+            // La tele junta las teclas de volumen que llegan muy seguidas y las cuenta como una (visto el 28 dic
+            // con 3 toques a ~300 ms: subió 1). Con una pausa más larga cuenta cada toque.
+            if (i > 0) Thread.sleep(KEY_GAP_MS)
             val r = App.tvRemote.press(tv.id, k)
             App.catalog.add(tv.id, JSONObject()
                 .put("tipo", "interactuar").put("op", "alexa").put("origen", "Alexa")
@@ -118,7 +150,12 @@ internal class AlexaHost(private val ctx: Context, private val settings: Setting
                 .put("code", r.name).put("msg", r.message))
             if (r != TvOutcome.OK) { ok = false; break }
         }
-        ok
+        if (keys.size > 1) EventLog.add("info", "Alexa: «${d.name}» · ${keys.size} pasos " + if (ok) "enviados" else "cortados por un error")
+        return ok
+    }
+
+    companion object {
+        const val KEY_GAP_MS = 700L
     }
 
     private fun hdmiKey(n: Int) = when (n) { 1 -> TvKey.HDMI1; 2 -> TvKey.HDMI2; 3 -> TvKey.HDMI3; 4 -> TvKey.HDMI4; else -> null }

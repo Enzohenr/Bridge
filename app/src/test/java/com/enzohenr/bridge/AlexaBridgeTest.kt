@@ -110,7 +110,7 @@ class AlexaBridgeTest {
                 AlexaKind.PLAY -> it.copy(hdmi = 9)
                 AlexaKind.SILENCIO -> it.copy(name = "Tele")
                 AlexaKind.VOL_UP -> it.copy(name = "<script>")
-                AlexaKind.VOL_DOWN -> it.copy(enabled = false)
+                AlexaKind.VOL_DOWN -> it.copy(enabled = false, steps = 99)
                 else -> it
             }
         })
@@ -121,6 +121,11 @@ class AlexaBridgeTest {
         assertEquals("Silencio", p[AlexaKind.SILENCIO]!!.name)
         assertEquals("Volumen arriba", p[AlexaKind.VOL_UP]!!.name)
         assertFalse(p[AlexaKind.VOL_DOWN]!!.enabled)
+        assertEquals(AlexaDevice.DEFAULT_STEPS, p[AlexaKind.VOL_DOWN]!!.steps)
+        assertEquals(5, AlexaDevice.parse(null).first { it.kind == AlexaKind.VOL_UP }.steps)
+        val eight = AlexaDevice.toJson(AlexaDevice.defaults().map { if (it.kind == AlexaKind.VOL_UP) it.copy(steps = 8) else it })
+        assertEquals(8, AlexaDevice.parse(eight).first { it.kind == AlexaKind.VOL_UP }.steps)
+        assertEquals(0, AlexaDevice.parse(eight).first { it.kind == AlexaKind.TELE }.steps)
         assertNull(AlexaDevice.refuseName("Tele del living 2"))
         assertNotNull(AlexaDevice.refuseName(""))
         assertNotNull(AlexaDevice.refuseName("x".repeat(33)))

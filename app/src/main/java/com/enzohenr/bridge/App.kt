@@ -72,7 +72,7 @@ object App {
         sharpTvLan = SharpTvLan(app)
         sharpIdentityLan = SharpTvLan(app)
         tvIdentification = TvIdentification(devices::get, listOf(SharpLe661Identity(sharpIdentityLan::query)))
-        tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, sharpTvLan::send)))
+        tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, exchange = sharpTvLan::exchange, send = sharpTvLan::send)))
         alexa = AlexaHost(app, Settings(app))
     }
 

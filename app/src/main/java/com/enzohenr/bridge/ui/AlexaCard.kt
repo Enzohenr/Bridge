@@ -78,7 +78,11 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
     }
 
     private fun describe(d: AlexaDevice): String {
-        val what = if (d.usesInput) "Cambiar a HDMI ${d.hdmi}" else d.kind.label
+        val what = when {
+            d.usesInput -> "Cambiar a HDMI ${d.hdmi}"
+            d.usesSteps -> "${d.kind.label} ${d.steps} paso${if (d.steps == 1) "" else "s"}"
+            else -> d.kind.label
+        }
         return if (d.enabled) what else "$what · desactivado"
     }
 
@@ -106,6 +110,19 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
             minHeight = ui.dp(48)
         }
         var hdmi = d.hdmi
+        var steps = d.steps
+        val stepRows = ui.column()
+        fun paintSteps() {
+            stepRows.removeAllViews()
+            for (line in listOf(1..5, 6..AlexaDevice.MAX_STEPS)) {
+                val r = ui.row().apply { layoutParams = ui.full(4) }
+                for (n in line) r.addView(ui.chip("$n", ui.accent, n == steps) { steps = n; paintSteps() }.apply {
+                    layoutParams = ui.weight(0, if (n != line.last) 6 else 0)
+                    contentDescription = "$n pasos"
+                })
+                stepRows.addView(r)
+            }
+        }
         val inputs = ui.row()
         fun paintInputs() {
             inputs.removeAllViews()
@@ -115,9 +132,18 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
         }
         val body = ui.column(
             ui.label("Nombre que oye Alexa (hasta ${AlexaDevice.MAX_NAME} caracteres)"), name,
-            ui.hint(d.kind.label.let { if (d.usesInput) "Cambia la tele a la entrada que elijas." else it }),
+            ui.hint(when {
+                d.usesInput -> "Cambia la tele a la entrada que elijas."
+                d.usesSteps -> "Lee el volumen de la tele y lo mueve de una vez los pasos que elijas (entre 0 y 60)."
+                else -> d.kind.label
+            }),
             active,
         ).apply { setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0) }
+        if (d.usesSteps) {
+            paintSteps()
+            body.addView(ui.label("Pasos por cada orden"))
+            body.addView(stepRows)
+        }
         if (d.usesInput) {
             paintInputs()
             body.addView(ui.label("Entrada de ${d.kind.defaultName}"))
@@ -135,10 +161,12 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
                 if (all.any { it.kind != d.kind && it.name.equals(newName, true) }) {
                     ui.toast("Ya hay otro aparato con ese nombre."); return@setOnClickListener
                 }
-                val updated = d.copy(name = newName, enabled = active.isChecked, hdmi = if (d.usesInput) hdmi else d.hdmi)
+                val updated = d.copy(name = newName, enabled = active.isChecked, hdmi = if (d.usesInput) hdmi else d.hdmi,
+                    steps = if (d.usesSteps) steps else d.steps)
                 App.alexa.save(all.map { if (it.kind == d.kind) updated else it })
                 EventLog.add("info", "Alexa: «${d.name}» → «${updated.name}»" +
-                    (if (d.usesInput) " · HDMI ${updated.hdmi}" else "") + (if (updated.enabled) "" else " · desactivado"))
+                    (if (d.usesInput) " · HDMI ${updated.hdmi}" else "") + (if (d.usesSteps) " · ${updated.steps} pasos" else "") +
+                    (if (updated.enabled) "" else " · desactivado"))
                 dialog.dismiss()
                 val needsRestart = updated.enabled != d.enabled
                 thread(name = "alexa-save") {
