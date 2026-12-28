@@ -49,14 +49,14 @@ class AlexaBridgeTest {
         assertTrue(bridge.answerSearch(search("ssdp:all"), "192.168.1.97").isEmpty())
         startAll()
         val r = bridge.answerSearch(search("ssdp:all"), "192.168.1.97")
-        assertEquals(12, r.size)
+        assertEquals(14, r.size)
         assertTrue(r.all { it.startsWith("HTTP/1.1 200 OK\r\n") && it.endsWith("\r\n\r\n") })
         assertTrue(r.any { "LOCATION: http://192.168.1.90:49401/setup.xml" in it })
         assertTrue(r.any { "USN: uuid:Socket-1_0-${AlexaBridge.serial("tele")}::urn:Belkin:device:**" in it })
         assertTrue(bridge.answerSearch(search("ssdp:all"), "8.8.8.8").isEmpty())
         assertTrue(bridge.answerSearch(search("ssdp:all"), "192.168.1.90").isEmpty())
         config = config.map { if (it.kind == AlexaKind.PLAY) it.copy(enabled = false) else it }
-        assertEquals(5, bridge.answerSearch(search("upnp:rootdevice"), "192.168.1.97").size)
+        assertEquals(6, bridge.answerSearch(search("upnp:rootdevice"), "192.168.1.97").size)
         assertEquals(1, logs.count { it.startsWith("Alexa: 192.168.1.97") })
     }
 
@@ -90,6 +90,10 @@ class AlexaBridgeTest {
         assertTrue("<BinaryState>1</BinaryState>" in on.body)
         assertEquals(Triple(AlexaKind.TELE, true, "192.168.1.97"), calls.last())
         assertTrue(bridge.stateOf(AlexaKind.TELE))
+        // Música recuerda encendido/apagado como la Tele.
+        bridge.handle(soap("SetBinaryState", "<BinaryState>1</BinaryState>"), 49407, "192.168.1.97")
+        assertEquals(Triple(AlexaKind.MUSICA, true, "192.168.1.97"), calls.last())
+        assertTrue(bridge.stateOf(AlexaKind.MUSICA))
         // Los de un paso vuelven a 0 para que la próxima orden los dispare otra vez.
         val vol = bridge.handle(soap("SetBinaryState", "<BinaryState>1</BinaryState>"), 49403, "192.168.1.97")
         assertTrue("<BinaryState>0</BinaryState>" in vol.body)
@@ -111,6 +115,7 @@ class AlexaBridgeTest {
                 AlexaKind.SILENCIO -> it.copy(name = "Tele")
                 AlexaKind.VOL_UP -> it.copy(name = "<script>")
                 AlexaKind.VOL_DOWN -> it.copy(enabled = false, steps = 99)
+                AlexaKind.MUSICA -> it.copy(offHome = false)
                 else -> it
             }
         })
@@ -122,6 +127,10 @@ class AlexaBridgeTest {
         assertEquals("Volumen arriba", p[AlexaKind.VOL_UP]!!.name)
         assertFalse(p[AlexaKind.VOL_DOWN]!!.enabled)
         assertEquals(AlexaDevice.DEFAULT_STEPS, p[AlexaKind.VOL_DOWN]!!.steps)
+        assertFalse(p[AlexaKind.MUSICA]!!.offHome)
+        assertTrue(AlexaDevice.parse(null).first { it.kind == AlexaKind.MUSICA }.offHome)
+        assertEquals("Música", AlexaDevice.parse(null).first { it.kind == AlexaKind.MUSICA }.name)
+        assertEquals(49407, AlexaKind.MUSICA.port)
         assertEquals(5, AlexaDevice.parse(null).first { it.kind == AlexaKind.VOL_UP }.steps)
         val eight = AlexaDevice.toJson(AlexaDevice.defaults().map { if (it.kind == AlexaKind.VOL_UP) it.copy(steps = 8) else it })
         assertEquals(8, AlexaDevice.parse(eight).first { it.kind == AlexaKind.VOL_UP }.steps)

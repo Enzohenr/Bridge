@@ -99,7 +99,8 @@ class NetTransport(private val ctx: Context) : Transport {
             "heard" -> return heard()
             "alexa" -> return Reply(Reply.OK, App.alexa.bridge.status()
                 .put("interruptor", Settings(ctx).alexaOn)
-                .put("tele", App.alexa.targetTv()?.id ?: JSONObject.NULL),
+                .put("tele", App.alexa.targetTv()?.id ?: JSONObject.NULL)
+                .put("roku", App.alexa.targetRoku()?.id ?: JSONObject.NULL),
                 msg = if (App.alexa.running) "aparatos para Alexa activos" else "aparatos para Alexa apagados")
         }
         val net = wifiNetwork() ?: return Reply(Reply.ERROR, msg = "el celular no está conectado a un Wi-Fi")

@@ -67,6 +67,7 @@ y la tele en **Interactuar**. Después de activarlos: «Alexa, descubre disposit
 | Volumen abajo | lee `VOLM????` y fija `VOLM` actual − N (tope 0) | nada | 49404 |
 | Roku | `IAVD<n>` (HDMI elegido, por defecto 1) | nada | 49405 |
 | Play | `IAVD<n>` (HDMI elegido, por defecto 2) | nada | 49406 |
+| Música | Roku: `POST /launch/837` (YouTube); tele: `POWR1` y `IAVD` del Roku, con reintentos | Roku: `POST /keypress/Home` (o nada, según Ajustes) | 49407 |
 
 - El Echo busca con `ssdp:all` y `upnp:rootdevice` (escuchado con la 0.8.5) y Bridge le contesta directo, solo a IPs locales.
 - Cada aparato tiene puerto y serie fijos: Alexa lo reconoce aunque cambie el nombre.
@@ -79,3 +80,9 @@ y la tele en **Interactuar**. Después de activarlos: «Alexa, descubre disposit
 El 28 dic 2026, tres `RCKY33` seguidos (~300 ms entre sí) subieron un solo paso: la tele junta las teclas de volumen
 que llegan muy juntas. La consulta `VOLM????` sí responde (contestó `27`), así que Volumen arriba/abajo lee el volumen y
 fija el nuevo con una sola orden `VOLMnn`. Si la tele no contesta la consulta, Bridge usa teclas con 0,7 s de pausa.
+
+### Música (0.9.2)
+
+Abre YouTube en el Roku (control por red en el puerto 8060; la app 837 se leyó de `/query/apps` el 28 dic 2026)
+y lleva la tele a la entrada del Roku. No manda Play: la app abre en su inicio. Necesita el Roku en **Interactuar**.
+Al apagar vuelve al inicio del Roku, o no hace nada si así se elige en Ajustes. Solo dos órdenes fijas al Roku.

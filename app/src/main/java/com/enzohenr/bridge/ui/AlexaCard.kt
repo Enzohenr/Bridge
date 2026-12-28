@@ -72,6 +72,10 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
             BridgeService.running -> "No está corriendo. Revisa el Registro."
             else -> "Se activa cuando enciendas el puente."
         }
+        val music = App.alexa.devices().firstOrNull { it.usesRoku && it.enabled }
+        if (settings.alexaOn && music != null && App.alexa.targetRoku() == null) {
+            status.text = status.text.toString() + " «${music.name}» necesita el Roku en Interactuar."
+        }
         status.setTextColor(if (settings.alexaOn && (App.alexa.running && tv != null)) ui.accent else ui.grey)
         list.removeAllViews()
         for (d in App.alexa.devices()) list.addView(row(d))
@@ -81,6 +85,7 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
         val what = when {
             d.usesInput -> "Cambiar a HDMI ${d.hdmi}"
             d.usesSteps -> "${d.kind.label} ${d.steps} paso${if (d.steps == 1) "" else "s"}"
+            d.usesRoku -> "${d.kind.label} · al apagar: ${if (d.offHome) "inicio del Roku" else "nada"}"
             else -> d.kind.label
         }
         return if (d.enabled) what else "$what · desactivado"
@@ -111,6 +116,13 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
         }
         var hdmi = d.hdmi
         var steps = d.steps
+        var offHome = d.offHome
+        val offRow = ui.row()
+        fun paintOff() {
+            offRow.removeAllViews()
+            offRow.addView(ui.chip("Inicio del Roku", ui.accent, offHome) { offHome = true; paintOff() }.apply { layoutParams = ui.weight(0, 6) })
+            offRow.addView(ui.chip("Nada", ui.accent, !offHome) { offHome = false; paintOff() }.apply { layoutParams = ui.weight(0) })
+        }
         val stepRows = ui.column()
         fun paintSteps() {
             stepRows.removeAllViews()
@@ -135,10 +147,16 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
             ui.hint(when {
                 d.usesInput -> "Cambia la tele a la entrada que elijas."
                 d.usesSteps -> "Lee el volumen de la tele y lo mueve de una vez los pasos que elijas (entre 0 y 60)."
+                d.usesRoku -> "Abre ${AlexaDevice.ROKU_APP_NAME} en el Roku, enciende la tele si hace falta y la pasa a la entrada del Roku. No pone nada a sonar solo."
                 else -> d.kind.label
             }),
             active,
         ).apply { setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0) }
+        if (d.usesRoku) {
+            paintOff()
+            body.addView(ui.label("Al decir «apaga ${d.name}»"))
+            body.addView(offRow)
+        }
         if (d.usesSteps) {
             paintSteps()
             body.addView(ui.label("Pasos por cada orden"))
@@ -162,7 +180,7 @@ internal class AlexaCard(private val ui: Ui, private val settings: Settings) {
                     ui.toast("Ya hay otro aparato con ese nombre."); return@setOnClickListener
                 }
                 val updated = d.copy(name = newName, enabled = active.isChecked, hdmi = if (d.usesInput) hdmi else d.hdmi,
-                    steps = if (d.usesSteps) steps else d.steps)
+                    steps = if (d.usesSteps) steps else d.steps, offHome = if (d.usesRoku) offHome else d.offHome)
                 App.alexa.save(all.map { if (it.kind == d.kind) updated else it })
                 EventLog.add("info", "Alexa: «${d.name}» → «${updated.name}»" +
                     (if (d.usesInput) " · HDMI ${updated.hdmi}" else "") + (if (d.usesSteps) " · ${updated.steps} pasos" else "") +

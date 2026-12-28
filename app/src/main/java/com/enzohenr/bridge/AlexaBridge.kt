@@ -23,7 +23,8 @@ enum class AlexaKind(val key: String, val defaultName: String, val label: String
     VOL_UP("vol_arriba", "Volumen arriba", "Subir el volumen", 49403, true),
     VOL_DOWN("vol_abajo", "Volumen abajo", "Bajar el volumen", 49404, true),
     ROKU("roku", "Roku", "Cambiar a la entrada del Roku", 49405, true),
-    PLAY("play", "Play", "Cambiar a la entrada de la Play", 49406, true);
+    PLAY("play", "Play", "Cambiar a la entrada de la Play", 49406, true),
+    MUSICA("musica", "Música", "Abrir YouTube en el Roku", 49407, false);
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key }
@@ -34,18 +35,30 @@ enum class AlexaKind(val key: String, val defaultName: String, val label: String
  * Un aparato para Alexa: nombre que oye Alexa, si está activo, (Roku/Play) la entrada HDMI y
  * (Volumen arriba/abajo) cuántos pasos mueve cada orden.
  */
-data class AlexaDevice(val kind: AlexaKind, val name: String, val enabled: Boolean = true, val hdmi: Int = 0, val steps: Int = 0) {
+data class AlexaDevice(
+    val kind: AlexaKind, val name: String, val enabled: Boolean = true, val hdmi: Int = 0, val steps: Int = 0,
+    /** Solo Música: al apagar, volver al inicio del Roku (true) o no hacer nada (false). */
+    val offHome: Boolean = true,
+) {
     val serial: String get() = AlexaBridge.serial(kind.key)
     val usesInput: Boolean get() = kind == AlexaKind.ROKU || kind == AlexaKind.PLAY
     val usesSteps: Boolean get() = kind == AlexaKind.VOL_UP || kind == AlexaKind.VOL_DOWN
+    val usesRoku: Boolean get() = kind == AlexaKind.MUSICA
 
     fun toJson(): JSONObject = JSONObject().put("key", kind.key).put("nombre", name).put("activo", enabled)
-        .apply { if (usesInput) put("hdmi", hdmi); if (usesSteps) put("pasos", steps) }
+        .apply {
+            if (usesInput) put("hdmi", hdmi)
+            if (usesSteps) put("pasos", steps)
+            if (usesRoku) put("al_apagar", if (offHome) "inicio" else "nada")
+        }
 
     companion object {
         const val MAX_NAME = 32
         const val DEFAULT_STEPS = 5
         const val MAX_STEPS = 10
+        /** App de YouTube en el Roku de la casa (leída de /query/apps el 28 dic 2026). */
+        const val ROKU_APP_ID = "837"
+        const val ROKU_APP_NAME = "YouTube"
 
         fun defaults(): List<AlexaDevice> = AlexaKind.entries.map {
             AlexaDevice(it, it.defaultName, true,
@@ -65,7 +78,8 @@ data class AlexaDevice(val kind: AlexaKind, val name: String, val enabled: Boole
                 val name = o.optString("nombre", d.name).let { if (refuseName(it) == null) cleanName(it) else d.name }
                 val hdmi = o.optInt("hdmi", d.hdmi).let { if (d.usesInput && it in 1..4) it else d.hdmi }
                 val steps = o.optInt("pasos", d.steps).let { if (d.usesSteps && it in 1..MAX_STEPS) it else d.steps }
-                d.copy(name = name, enabled = o.optBoolean("activo", true), hdmi = hdmi, steps = steps)
+                val offHome = if (d.usesRoku) o.optString("al_apagar", "inicio") != "nada" else d.offHome
+                d.copy(name = name, enabled = o.optBoolean("activo", true), hdmi = hdmi, steps = steps, offHome = offHome)
             }.let { list ->
                 // Nombres repetidos: el segundo vuelve al de fábrica.
                 val seen = HashSet<String>()
