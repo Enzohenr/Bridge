@@ -106,7 +106,7 @@ internal class SharpTvLan(private val context: Context) {
                 repeat(16) {
                     val remaining = end - SystemClock.elapsedRealtime()
                     if (remaining <= 0) return null
-                    it.soTimeout = remaining.toInt()
+                    socket.soTimeout = remaining.toInt()
                     when (val b = input.read()) {
                         -1 -> return null
                         13 -> return result.toString()
