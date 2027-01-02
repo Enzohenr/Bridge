@@ -30,6 +30,7 @@ ofrecerse como teclado. Cada tecla y cada conexión quedan en el Registro; el mo
 | Volumen −/+, Silencio | multimedia | 0xEA, 0xE9, 0xE2 | VOLUME_* |
 | Pausa / seguir | multimedia | 0xCD | MEDIA_PLAY_PAUSE |
 | Apagar (con confirmación) | multimedia | 0x30 (Power) | POWER |
+| Ajustes (0.11.0, a probar) | multimedia | 0x19F (AL Control Panel) | puede abrir Ajustes según el aparato |
 
 Touchpad: arrastrar mueve el puntero, un toque es clic, dos dedos mueven la rueda.
 

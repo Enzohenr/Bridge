@@ -46,9 +46,9 @@ import javax.net.ssl.X509TrustManager
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
     override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
-        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa")
+        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa", "adb", "adbtecla")
     override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard", "alexa")
-    override val listenOps = setOf("info", "ports", "get", "open", "read", "close")
+    override val listenOps = setOf("info", "ports", "get", "open", "read", "close", "adb")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
 
@@ -120,7 +120,37 @@ class NetTransport(private val ctx: Context) : Transport {
             "write" -> write(net, ip, cmd.args)
             "udp" -> udp(net, ip, cmd.args)
             "share" -> share(net, ip, cmd.args)
+            "adb" -> adb("net:$ip", cmd.args)
+            "adbtecla" -> {
+                val k = AdbCommands.Key.parse(cmd.args.optString("tecla")) ?: return Reply(Reply.MAL_FORMADO, msg = "tecla desconocida")
+                App.adb.key("net:$ip", k, origin = "buzón").let { Reply(if (it.ok) Reply.OK else Reply.ERROR, JSONObject().put("salida", it.data), msg = it.message) }
+            }
             else -> Reply(Reply.MAL_FORMADO, msg = "op desconocida: ${cmd.op}")
+        }
+    }
+
+    /** Depuración por red, solo lectura desde el buzón (el interruptor y las apps se manejan en la pantalla). */
+    private fun adb(id: String, args: JSONObject): Reply {
+        fun out(o: AdbHost.Outcome, data: JSONObject = JSONObject().put("salida", o.data.take(60_000))) =
+            Reply(if (o.ok) Reply.OK else Reply.ERROR, data, msg = o.message)
+        return when (args.optString("que", "estado")) {
+            "estado" -> Reply(Reply.OK, App.adb.statusJson(id))
+            "conectar" -> out(App.adb.connect(id, args.optInt("puerto", 5555)), App.adb.statusJson(id))
+            "cortar" -> { App.adb.disconnect(id); Reply(Reply.OK, App.adb.statusJson(id), msg = "conexión cortada") }
+            "info" -> App.adb.info(id).let { o ->
+                if (!o.ok) out(o) else AdbCommands.info(o.data).let { i ->
+                    Reply(Reply.OK, JSONObject().put("marca", i.maker).put("modelo", i.model).put("android", i.android)
+                        .put("chip", i.chip).put("version", i.build))
+                }
+            }
+            "apps" -> App.adb.apps(id).let { (o, list) ->
+                if (!o.ok) out(o) else Reply(Reply.OK, JSONObject().put("total", list.size).put("apps", JSONArray(list.map {
+                    JSONObject().put("paquete", it.pkg).put("sistema", it.system).put("desactivada", it.disabled)
+                        .put("quitada", it.removed).put("sospechosa", AdbCommands.suspicious(it.pkg))
+                })))
+            }
+            "ls" -> out(App.adb.list(id, args.optString("ruta", "/sdcard")))
+            else -> Reply(Reply.MAL_FORMADO, msg = "que: estado | conectar | cortar | info | apps | ls")
         }
     }
 

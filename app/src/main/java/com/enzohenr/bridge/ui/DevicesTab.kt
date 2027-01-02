@@ -501,7 +501,7 @@ class DevicesTab(
             visibility = View.GONE
         }
         val identity = if (isTv) identificationCard(d, info) else View(ui.a).apply { visibility = View.GONE }
-        return ui.column(remote, btKeyboardCard(d), permission, identity, evidence,
+        return ui.column(remote, btKeyboardCard(d), adbCard(d), permission, identity, evidence,
             ui.primary("Explorar registro") { showCatalog(d) }.apply {
                 isAllCaps = false
                 compoundDrawablePadding = ui.dp(7)
@@ -680,6 +680,46 @@ class DevicesTab(
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
             })
         }
+        return card
+    }
+
+    /** Depuración por red (0.11.0): interruptor propio por aparato, apagado por defecto. */
+    private fun adbCard(d: Device): View {
+        if (demo || d.transport != "net") return View(ui.a).apply { visibility = View.GONE }
+        val on = App.adb.enabled(d.id)
+        val active = App.adb.status(d.id) == com.enzohenr.bridge.AdbHost.Status.CONNECTED
+        val sw = android.widget.Switch(ui.a).apply {
+            text = "Depuración por red (Android)"
+            setTextColor(ui.white)
+            isChecked = on
+            setOnCheckedChangeListener { _, value ->
+                if (value) { App.adb.setEnabled(d.id, true); refreshList() }
+                else if (App.adb.status(d.id) == com.enzohenr.bridge.AdbHost.Status.CONNECTED && d.level == Level.INTERACTUAR) {
+                    AlertDialog.Builder(ui.a).setTitle("¿Apagar la depuración de ${d.displayName}?")
+                        .setMessage("Bridge corta su conexión. El aparato puede seguir con la depuración abierta para otros en el Wi-Fi. " +
+                            "¿Quieres también cerrarla en el aparato? Para volver a abrirla habrá que activarla a mano en él.")
+                        .setNegativeButton("Solo cortar Bridge") { _, _ -> App.adb.setEnabled(d.id, false); refreshList() }
+                        .setPositiveButton("Cerrarla también en el aparato") { _, _ ->
+                            kotlin.concurrent.thread(name = "adb-cerrar") {
+                                val r = App.adb.closeOnDevice(d.id)
+                                App.adb.setEnabled(d.id, false)
+                                ui.a.runOnUiThread { ui.toast(r.message); refreshList() }
+                            }
+                        }.setCancelable(false).show()
+                } else { App.adb.setEnabled(d.id, false); refreshList() }
+            }
+        }
+        val hint = when {
+            !on -> "Apagado. Sirve para aparatos Android con la depuración activada: ver apps y carpetas (Escuchar), y mandar teclas o instalar (Interactuar)."
+            active -> "● Conectado: la depuración está abierta. Córtala cuando termines."
+            else -> "Encendido, sin conexión."
+        }
+        val card = ui.card(ui.title("Depuración por red"), sw, ui.hint(hint).apply { if (active) setTextColor(ui.red) })
+        if (on) card.addView(ui.secondary("Abrir depuración") { AdbDialog(ui, d).show() }.apply {
+            isAllCaps = false
+            minHeight = ui.dp(48); minimumHeight = ui.dp(48)
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
+        })
         return card
     }
 

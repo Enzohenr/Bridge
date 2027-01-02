@@ -66,7 +66,7 @@ internal class BtKeyboardDialog(private val ui: Ui, private val device: Device) 
             addView(keyRow(6, HidKey.DOWN))
             addView(keyRow(14, HidKey.BACK, HidKey.HOME, HidKey.MENU))
             addView(keyRow(8, HidKey.VOL_DOWN, HidKey.MUTE, HidKey.VOL_UP))
-            addView(keyRow(8, HidKey.PLAY_PAUSE, HidKey.POWER))
+            addView(keyRow(8, HidKey.PLAY_PAUSE, HidKey.SETTINGS, HidKey.POWER))
         }
         val keysPage = ScrollView(ui.a).apply { isVerticalScrollBarEnabled = false; addView(keys) }
         val padPage = ui.column(

@@ -180,6 +180,12 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == com.enzohenr.bridge.ui.AdbDialog.REQ_APK) {
+            val pick = com.enzohenr.bridge.ui.AdbDialog.pendingPick
+            com.enzohenr.bridge.ui.AdbDialog.pendingPick = null
+            if (resultCode == RESULT_OK) data?.data?.let { pick?.invoke(it) }
+            return
+        }
         if (requestCode != TvFolder.REQ_ADD || resultCode != RESULT_OK || data == null) return
         val uris = ArrayList<Uri>()
         data.data?.let { uris += it }

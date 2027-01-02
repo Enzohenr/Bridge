@@ -34,6 +34,8 @@ object App {
     internal lateinit var alexa: AlexaHost
     /** El celular como teclado y mouse Bluetooth (0.10.0). */
     lateinit var hidRemote: HidRemote
+    /** Depuración por red de aparatos Android (0.11.0). */
+    lateinit var adb: AdbHost
         private set
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
@@ -77,6 +79,7 @@ object App {
         tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, exchange = sharpTvLan::exchange, send = sharpTvLan::send)))
         alexa = AlexaHost(app, Settings(app))
         hidRemote = HidRemote(app, Settings(app))
+        adb = AdbHost(app, Settings(app))
     }
 
     /** Detiene cualquier exploración y cierra todas las conexiones. */
@@ -84,6 +87,7 @@ object App {
         explorer?.stop()
         alexa.stop()
         hidRemote.stop()
+        adb.disconnectAll()
         val changed = devices.downgradeAll()
         sharpTvLan.cancel()
         sharpIdentityLan.cancel()

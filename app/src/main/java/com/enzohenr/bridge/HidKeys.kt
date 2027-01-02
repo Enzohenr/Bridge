@@ -24,7 +24,9 @@ enum class HidKey(val label: String, val usage: Int, val consumer: Boolean) {
     VOL_DOWN("Bajar volumen", 0xEA, true),
     MUTE("Silencio", 0xE2, true),
     PLAY_PAUSE("Pausa / seguir", 0xCD, true),
-    POWER("Apagar", 0x30, true);
+    POWER("Apagar", 0x30, true),
+    /** AL Control Panel: en algunos Android abre los Ajustes; hay que probarlo en cada aparato. */
+    SETTINGS("Ajustes", 0x19F, true);
 
     val reportId: Int get() = if (consumer) HidReports.CONSUMER_ID else HidReports.KEYBOARD_ID
 

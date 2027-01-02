@@ -56,6 +56,11 @@ class Settings(ctx: Context) {
         get() = p.getString("hid_host", null) ?: ""
         set(v) = p.edit().putString("hid_host", v).apply()
 
+    /** Aparatos con el interruptor de depuración por red encendido (apagado por defecto). */
+    var adbOn: Set<String>
+        get() = p.getStringSet("adb_on", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("adb_on", v.toSet()).apply()
+
     var alexaConfig: String?
         get() = p.getString("alexa_config", null)
         set(v) = p.edit().putString("alexa_config", v).apply()
