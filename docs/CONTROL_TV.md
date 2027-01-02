@@ -41,3 +41,67 @@ el cambio no se aplica hasta pulsar Guardar. Cancelar conserva el permiso actual
 - **LG webOS:** [LG documenta una API para apps webOS](https://webostv.developer.lge.com/develop/references/tv-device-information), no una API local equivalente para un cliente Android. Por ahora, [información de la TV desde Ajustes](https://www.lg.com/uk/support/product-support/troubleshoot/help-library/cs-CT00008333-20155142874293/).
 - **Samsung:** [Acerca de esta TV](https://www.samsung.com/in/support/tv-audio-video/how-to-find-your-samsung-smart-tvs-model-number/) permite registrar ambos valores a mano. Evaluar SmartThings aparte: requeriría consentimiento de cuenta, y hay que confirmar qué datos devuelve para cada familia. No se presupone una consulta LAN de firmware.
 - Un paquete oficial o su manifiesto puede documentar compatibilidad y versión del archivo, no la versión instalada. No se leen archivos internos de la TV.
+
+## Carpeta para la TV (0.8.3)
+Inicio → **Carpeta para la TV**. Se llena con «Compartir con Bridge» desde la galería, el gestor de archivos u otra
+app, o con **Agregar**. Acepta jpg, png, mp4, mp3, m4a y html. Es una carpeta privada de Bridge: nunca muestra ni
+sirve carpetas del teléfono, y borrar ahí no toca los originales.
+
+**Lanzar** comparte el archivo con la TV que está en Interactuar (si hay varias, pregunta cuál) por 30 minutos y
+muestra en grande una dirección corta, como `192.168.1.90:8080/k7m2/p.html`, para escribirla en el navegador de
+la TV. Solo esa TV la puede abrir. Cada lanzamiento y cada descarga quedan en el Registro y en el catálogo de la TV.
+**Dejar de compartir** apaga el servidor al tiro. El envío directo a pantalla por DLNA sigue en prueba: la Sharp
+rechaza hoy la orden SetAVTransportURI (ver buzón #6), así que por ahora se abre desde el navegador de la TV.
+
+## Aparatos para Alexa (0.9.0)
+
+Bridge imita enchufes WeMo en el Wi-Fi para que el Echo de la casa los encuentre solo, sin cuentas ni nube.
+Se activan en **Ajustes → Aparatos para Alexa** (parte apagado) y solo funcionan con el puente encendido
+y la tele en **Interactuar**. Después de activarlos: «Alexa, descubre dispositivos».
+
+| Aparato (nombre editable) | «Alexa, enciende…» | «Alexa, apaga…» | Puerto fijo |
+|---|---|---|---|
+| Tele | `POWR1` | `POWR0` | 49401 |
+| Silencio | `MUTE1` | `MUTE2` | 49402 |
+| Volumen arriba | lee `VOLM????` y fija `VOLM` actual + N (N en Ajustes, 1–10, por defecto 5; tope 60) | nada | 49403 |
+| Volumen abajo | lee `VOLM????` y fija `VOLM` actual − N (tope 0) | nada | 49404 |
+| Roku | `IAVD<n>` (HDMI elegido, por defecto 1) | nada | 49405 |
+| Play | `IAVD<n>` (HDMI elegido, por defecto 2) | nada | 49406 |
+| Música | Roku: `Home`, 3 s, `POST /launch/837?contentId=<video>`; tele: `POWR1` y `IAVD` del Roku, con reintentos | Roku: `POST /keypress/Home` (o nada, según Ajustes) | 49407 |
+| Siguiente | Roku: `Select`, `Right`, `Select` (1 s entre teclas) | nada | 49408 |
+| Pausa | Roku: `Play` si está sonando | Roku: `Play` si está en pausa | 49409 |
+| Anterior | Roku: `Select`, `Left`, `Select`, `Select` | nada | 49410 |
+| Reiniciar | Roku: `Select`, `Left`, `Select` | nada | 49411 |
+
+- El Echo busca con `ssdp:all` y `upnp:rootdevice` (escuchado con la 0.8.5) y Bridge le contesta directo, solo a IPs locales.
+- Cada aparato tiene puerto y serie fijos: Alexa lo reconoce aunque cambie el nombre.
+- Los de un paso (volumen, Roku, Play, Siguiente, Anterior, Reiniciar) vuelven a «apagado» para que la próxima orden los dispare otra vez.
+- Cada orden queda en el Registro y en el catálogo de la tele con «origen: Alexa». «Cortar todo» los apaga.
+- Límites: el encendido por red falla si la tele lleva mucho rato en reposo; cualquiera en la casa puede usarlos.
+
+### Volumen exacto (0.9.1)
+
+El 28 dic 2026, tres `RCKY33` seguidos (~300 ms entre sí) subieron un solo paso: la tele junta las teclas de volumen
+que llegan muy juntas. La consulta `VOLM????` sí responde (contestó `27`), así que Volumen arriba/abajo lee el volumen y
+fija el nuevo con una sola orden `VOLMnn`. Si la tele no contesta la consulta, Bridge usa teclas con 0,7 s de pausa.
+
+### Música (0.9.2)
+
+Abre YouTube en el Roku (control por red en el puerto 8060; la app 837 se leyó de `/query/apps` el 28 dic 2026)
+y lleva la tele a la entrada del Roku. No manda Play: la app abre en su inicio. Necesita el Roku en **Interactuar**.
+Al apagar vuelve al inicio del Roku, o no hace nada si así se elige en Ajustes. Solo dos órdenes fijas al Roku.
+
+### Música, saltos y pausa (0.9.3)
+
+Probado con Enzo frente a la tele el 28 dic 2026:
+
+- El enlace directo a un video solo funciona con YouTube cerrado: Bridge manda `Home`, espera 3 s y abre el video.
+  Una lista de reproducción no sirve («video no disponible»). El video se elige en Ajustes pegando su enlace;
+  por defecto es la mezcla larga `M5izTDJOw50`.
+- `Play` alterna pausa y seguir. Pausa mira antes `/query/media-player` para no alternar al revés.
+- `Fwd` y `Right` solos no saltan de canción (adelantan dentro de la misma). Con la barra de controles sí:
+  OK la muestra con Pausa marcado, a la derecha está Siguiente y a la izquierda Atrás.
+- Atrás una vez reinicia la canción; dos veces seguidas vuelve a la anterior.
+- Si la canción quedó en pausa al terminar un salto, Bridge manda `Play`. Si no hay nada sonando, no manda teclas.
+- Órdenes permitidas al Roku: `Home`, `Select`, `Right`, `Left`, `Play`, abrir un video en YouTube y leer el estado
+  del reproductor. Nada más.

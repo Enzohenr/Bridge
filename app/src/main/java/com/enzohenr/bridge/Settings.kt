@@ -45,6 +45,36 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("on", false)
         set(v) = p.edit().putBoolean("on", v).apply()
 
+    /** Aparatos para Alexa (enchufes imitados en el Wi-Fi). Parte apagado. */
+    var alexaOn: Boolean
+        get() = p.getBoolean("alexa_on", false)
+        set(v) = p.edit().putBoolean("alexa_on", v).apply()
+
+    /** Nombres, activos y entradas de los aparatos para Alexa (JSON, ver [AlexaDevice.parse]). */
+    /** Último aparato con que se conectó el teclado Bluetooth (dirección). */
+    var hidHost: String
+        get() = p.getString("hid_host", null) ?: ""
+        set(v) = p.edit().putString("hid_host", v).apply()
+
+    /** Aparatos con el interruptor de depuración por red encendido (apagado por defecto). */
+    var adbOn: Set<String>
+        get() = p.getStringSet("adb_on", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("adb_on", v.toSet()).apply()
+
+    /** Aparatos con el interruptor del explorador FTP encendido (apagado por defecto). */
+    var ftpOn: Set<String>
+        get() = p.getStringSet("ftp_on", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("ftp_on", v.toSet()).apply()
+
+    /** Usuario y puerto del FTP de cada aparato. La clave no se guarda. */
+    fun ftpUser(id: String): String = p.getString("ftp_user_$id", null) ?: ""
+    fun ftpPort(id: String): Int = p.getInt("ftp_port_$id", 3922)
+    fun setFtpLogin(id: String, user: String, port: Int) = p.edit().putString("ftp_user_$id", user).putInt("ftp_port_$id", port).apply()
+
+    var alexaConfig: String?
+        get() = p.getString("alexa_config", null)
+        set(v) = p.edit().putString("alexa_config", v).apply()
+
     /** Último comentario procesado (para no repetir comandos tras un reinicio). */
     var lastId: Long
         get() = p.getLong("last_id", 0L)

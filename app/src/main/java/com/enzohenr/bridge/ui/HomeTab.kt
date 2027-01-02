@@ -16,9 +16,11 @@ class HomeTab(private val ui: Ui, private val settings: Settings, private val op
     private val main = ui.primary("") { toggle() }
     private val summary = ui.text(14f, ui.grey)
     private val warnings = ui.text(14f, ui.amber)
+    val folder = TvFolder(ui)
 
     override val view: View = ui.column(
         ui.card(status, detail, main),
+        folder.view,
         ui.card(ui.title("Resumen"), summary, warnings),
     )
 
@@ -63,5 +65,6 @@ class HomeTab(private val ui: Ui, private val settings: Settings, private val op
         if (inter > 0) w += "Hay $inter aparato(s) en Interactuar: Claude puede enviarles comandos."
         warnings.text = w.joinToString("\n")
         warnings.visibility = if (w.isEmpty()) View.GONE else View.VISIBLE
+        folder.refresh()
     }
 }

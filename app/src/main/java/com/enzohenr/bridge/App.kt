@@ -24,6 +24,23 @@ object App {
         private set
     internal lateinit var tvIdentification: TvIdentification
         private set
+    /** Carpeta para la TV: archivos que Bridge puede entregarle a un aparato de la casa. */
+    lateinit var fileShare: FileShare
+
+    /** Escucha de búsquedas SSDP en el Wi-Fi (solo escucha). */
+    lateinit var netListen: NetListen
+
+    /** Aparatos para Alexa (enchufes imitados). */
+    internal lateinit var alexa: AlexaHost
+        private set
+    /** El celular como teclado y mouse Bluetooth (0.10.0). */
+    lateinit var hidRemote: HidRemote
+    /** Depuración por red de aparatos Android (0.11.0). */
+    lateinit var adb: AdbHost
+    /** Explorador FTP de aparatos (0.12.0). */
+    lateinit var ftp: FtpHost
+    /** Último «Revisar APK» que el usuario dejó para el buzón (solo texto). */
+    @Volatile var apkReport: String? = null
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
     lateinit var reports: File
@@ -53,6 +70,8 @@ object App {
         // El aparato de prueba ya no se usa en la app (solo en las pruebas internas)
         devices.get("loop:prueba")?.let { devices.forget(it.id) }
 
+        fileShare = FileShare(File(dir, "compartir"), log = { EventLog.add("info", it) })
+        netListen = NetListen(log = { EventLog.add("info", it) })
         val d = Dispatcher(devices, catalog)
         d.register(SysTransport({ statusProvider?.invoke() ?: JSONObject().put("puente", "apagado") }, d, devices, catalog))
         d.register(RfcommTransport(app) { id, e -> d.observe(id, e) })
@@ -61,12 +80,20 @@ object App {
         sharpTvLan = SharpTvLan(app)
         sharpIdentityLan = SharpTvLan(app)
         tvIdentification = TvIdentification(devices::get, listOf(SharpLe661Identity(sharpIdentityLan::query)))
-        tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, sharpTvLan::send)))
+        tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, exchange = sharpTvLan::exchange, send = sharpTvLan::send)))
+        alexa = AlexaHost(app, Settings(app))
+        hidRemote = HidRemote(app, Settings(app))
+        adb = AdbHost(app, Settings(app))
+        ftp = FtpHost(app, Settings(app))
     }
 
     /** Detiene cualquier exploración y cierra todas las conexiones. */
     fun cutAll(): Int {
         explorer?.stop()
+        alexa.stop()
+        hidRemote.stop()
+        adb.disconnectAll()
+        ftp.disconnectAll()
         val changed = devices.downgradeAll()
         sharpTvLan.cancel()
         sharpIdentityLan.cancel()

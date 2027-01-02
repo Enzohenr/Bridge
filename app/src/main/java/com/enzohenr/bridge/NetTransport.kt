@@ -34,15 +34,21 @@ import javax.net.ssl.X509TrustManager
  *  escuchar:    info, ports, get, open, read, close      → ficha, puertos comunes, pedir páginas (GET),
  *                                                          conectarse a un puerto y oír lo que manda
  *  interactuar: write, udp, http                         → enviar bytes por TCP/UDP; peticiones HTTP con cuerpo
+ *  alexa (general): estado de los aparatos para Alexa (solo lectura; se encienden en Ajustes)
+ *  escuchar quién busca (general): listen, heard → anota las búsquedas SSDP de otros aparatos (p. ej. un Echo)
+ *               sin responder ni anunciar nada ([NetListen])
+ *  archivos:    put, files, drop, unshare (generales) y share (interactuar con el aparato que lo descarga)
+ *               → subir un archivo al teléfono y dejar que UN aparato lo descargue por HTTP un rato ([FileShare])
  *
  * Resguardos ([NetGuard]): solo IPs de la red local (nunca internet ni nombres), lista corta de puertos,
  * nada que hable de actualizar firmware, resetear o borrar, tamaños máximos y pausas entre intentos.
  */
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
-    override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http")
-    override val generalOps = setOf("discover", "local")
-    override val listenOps = setOf("info", "ports", "get", "open", "read", "close")
+    override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
+        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa", "adb", "adbtecla", "ftp", "apk")
+    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard", "alexa", "apk")
+    override val listenOps = setOf("info", "ports", "get", "open", "read", "close", "adb", "ftp")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
 
@@ -80,10 +86,29 @@ class NetTransport(private val ctx: Context) : Transport {
 
     private val links = HashMap<String, Link>()
 
+    /** Archivos para entregar a un aparato (solo los subidos con put; nunca carpetas del teléfono). */
+    private val fileShare: FileShare get() = App.fileShare
+
     override fun handle(cmd: Command): Reply {
+        when (cmd.op) {
+            "put" -> return fileShare.put(cmd.args)
+            "files" -> return fileShare.files()
+            "drop" -> return fileShare.drop(cmd.args)
+            "unshare" -> return fileShare.unshare()
+            "reports" -> return fileShare.reports(cmd.args.optInt("max", 100), cmd.args.optBoolean("clear", false))
+            "heard" -> return heard()
+            "apk" -> return App.apkReport?.let { Reply(Reply.OK, JSONObject().put("informe", it)) }
+                ?: Reply(Reply.ERROR, msg = "no hay una revisión de APK dejada para el buzón")
+            "alexa" -> return Reply(Reply.OK, App.alexa.bridge.status()
+                .put("interruptor", Settings(ctx).alexaOn)
+                .put("tele", App.alexa.targetTv()?.id ?: JSONObject.NULL)
+                .put("roku", App.alexa.targetRoku()?.id ?: JSONObject.NULL),
+                msg = if (App.alexa.running) "aparatos para Alexa activos" else "aparatos para Alexa apagados")
+        }
         val net = wifiNetwork() ?: return Reply(Reply.ERROR, msg = "el celular no está conectado a un Wi-Fi")
         if (cmd.op == "local") return local(net)
         if (cmd.op == "discover") return discover(net, cmd.args.optLong("ms", 4000).coerceIn(1500, 10_000))
+        if (cmd.op == "listen") return listen(net, cmd.args)
         val ip = cmd.dev!!.trim()
         NetGuard.refuseAddress(ip)?.let { return Reply(Reply.MAL_FORMADO, msg = it) }
         return when (cmd.op) {
@@ -96,8 +121,52 @@ class NetTransport(private val ctx: Context) : Transport {
             "close" -> { close(ip); Reply(Reply.OK, msg = "conexión cerrada") }
             "write" -> write(net, ip, cmd.args)
             "udp" -> udp(net, ip, cmd.args)
+            "share" -> share(net, ip, cmd.args)
+            "adb" -> adb("net:$ip", cmd.args)
+            "ftp" -> ftp("net:$ip", cmd.args)
+            "adbtecla" -> {
+                val k = AdbCommands.Key.parse(cmd.args.optString("tecla")) ?: return Reply(Reply.MAL_FORMADO, msg = "tecla desconocida")
+                App.adb.key("net:$ip", k, origin = "buzón").let { Reply(if (it.ok) Reply.OK else Reply.ERROR, JSONObject().put("salida", it.data), msg = it.message) }
+            }
             else -> Reply(Reply.MAL_FORMADO, msg = "op desconocida: ${cmd.op}")
         }
+    }
+
+    /** Depuración por red, solo lectura desde el buzón (el interruptor y las apps se manejan en la pantalla). */
+    private fun adb(id: String, args: JSONObject): Reply {
+        fun out(o: AdbHost.Outcome, data: JSONObject = JSONObject().put("salida", o.data.take(60_000))) =
+            Reply(if (o.ok) Reply.OK else Reply.ERROR, data, msg = o.message)
+        return when (args.optString("que", "estado")) {
+            "estado" -> Reply(Reply.OK, App.adb.statusJson(id))
+            "conectar" -> out(App.adb.connect(id, args.optInt("puerto", 5555)), App.adb.statusJson(id))
+            "cortar" -> { App.adb.disconnect(id); Reply(Reply.OK, App.adb.statusJson(id), msg = "conexión cortada") }
+            "info" -> App.adb.info(id).let { o ->
+                if (!o.ok) out(o) else AdbCommands.info(o.data).let { i ->
+                    Reply(Reply.OK, JSONObject().put("marca", i.maker).put("modelo", i.model).put("android", i.android)
+                        .put("chip", i.chip).put("version", i.build))
+                }
+            }
+            "apps" -> App.adb.apps(id).let { (o, list) ->
+                if (!o.ok) out(o) else Reply(Reply.OK, JSONObject().put("total", list.size).put("apps", JSONArray(list.map {
+                    JSONObject().put("paquete", it.pkg).put("sistema", it.system).put("desactivada", it.disabled)
+                        .put("quitada", it.removed).put("sospechosa", AdbCommands.suspicious(it.pkg))
+                })))
+            }
+            "ls" -> out(App.adb.list(id, args.optString("ruta", "/sdcard")))
+            else -> Reply(Reply.MAL_FORMADO, msg = "que: estado | conectar | cortar | info | apps | ls")
+        }
+    }
+
+    /** Explorador FTP desde el buzón: solo estado y listar (conectar, la clave y lo demás van en la pantalla). */
+    private fun ftp(id: String, args: JSONObject): Reply = when (args.optString("que", "estado")) {
+        "estado" -> Reply(Reply.OK, App.ftp.statusJson(id))
+        "ls" -> App.ftp.list(id, args.optString("ruta", "/")).let { (o, list) ->
+            if (!o.ok) Reply(Reply.ERROR, msg = o.message)
+            else Reply(Reply.OK, JSONObject().put("ruta", args.optString("ruta", "/")).put("archivos", JSONArray(list.orEmpty().map {
+                JSONObject().put("nombre", it.name).put("carpeta", it.dir).put("tamano", it.size)
+            })))
+        }
+        else -> Reply(Reply.MAL_FORMADO, msg = "que: estado | ls")
     }
 
     // ---------- red del celular ----------
@@ -111,6 +180,9 @@ class NetTransport(private val ctx: Context) : Transport {
             it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
         } == true
     }
+
+    private fun wifiIpv4(net: Network): InetAddress? =
+        cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address }?.address
 
     private fun localAddress(net: Network): Pair<String, Int>? =
         cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address }
@@ -166,6 +238,58 @@ class NetTransport(private val ctx: Context) : Transport {
             msg = "${out.size} aparato(s) en la red; quedan como Bloqueado",
             found = out,
         )
+    }
+
+    // ---------- escuchar quién busca (general): solo escucha ----------
+
+    private val netListen: NetListen get() = App.netListen
+
+    private fun nameOf(ip: String): String = App.devices.get(Device.id("net", ip))?.displayName.orEmpty()
+
+    /**
+     * args: {"s":60} empieza a escuchar las búsquedas SSDP del Wi-Fi durante s segundos (10–120);
+     * {"detener":true} la detiene. Nunca responde ni anuncia nada: el socket solo recibe.
+     */
+    private fun listen(net: Network, args: JSONObject): Reply {
+        if (args.optBoolean("detener", false)) {
+            netListen.stop()
+            return Reply(Reply.OK, netListen.toJson(::nameOf), msg = "escucha detenida")
+        }
+        if (netListen.running) {
+            return Reply(Reply.OK, netListen.toJson(::nameOf), msg = "ya estaba escuchando; quedan ${netListen.secondsLeft} s")
+        }
+        val seconds = args.optInt("s", NetListen.DEFAULT_SECONDS).coerceIn(NetListen.MIN_SECONDS, NetListen.MAX_SECONDS)
+        val lock = (ctx.applicationContext.getSystemService(WifiManager::class.java))?.createMulticastLock("bridge-escucha")?.apply {
+            setReferenceCounted(false)
+            try { acquire() } catch (_: Exception) { }
+        }
+        val socket = try {
+            val iface = cm.getLinkProperties(net)?.interfaceName?.let { NetworkInterface.getByName(it) }
+            MulticastSocket(null).apply {
+                reuseAddress = true
+                bind(InetSocketAddress(NetListen.PORT))
+                joinGroup(InetSocketAddress(InetAddress.getByName(NetListen.GROUP), NetListen.PORT), iface)
+            }
+        } catch (e: Exception) {
+            try { lock?.release() } catch (_: Exception) { }
+            return Reply(Reply.ERROR, msg = "no pude escuchar el puerto ${NetListen.PORT}: ${e.javaClass.simpleName}: ${e.message}")
+        }
+        if (!netListen.start(socket, seconds) { try { lock?.release() } catch (_: Exception) { } }) {
+            try { lock?.release() } catch (_: Exception) { }
+            return Reply(Reply.OK, netListen.toJson(::nameOf), msg = "ya estaba escuchando")
+        }
+        return Reply(Reply.OK, netListen.toJson(::nameOf),
+            msg = "escuchando $seconds s (solo escucha: no responde ni anuncia nada). Usa \"heard\" para ver quién buscó")
+    }
+
+    private fun heard(): Reply {
+        val rows = netListen.list()
+        val msg = when {
+            netListen.running -> "escuchando; quedan ${netListen.secondsLeft} s · ${rows.size} búsqueda(s) distinta(s)"
+            rows.isEmpty() -> "nadie buscó en la última escucha (o no se ha escuchado)"
+            else -> "${rows.size} búsqueda(s) distinta(s) de ${rows.map { it.ip }.distinct().size} aparato(s)"
+        }
+        return Reply(Reply.OK, netListen.toJson(::nameOf), msg = msg)
     }
 
     private fun seenFor(found: HashMap<String, Seen>, ip: String): Seen? {
@@ -507,6 +631,15 @@ class NetTransport(private val ctx: Context) : Transport {
     override fun closeAll() {
         val all = synchronized(links) { links.keys.toList() }
         for (ip in all) close(ip)
+        fileShare.close()
+        netListen.stop()
+    }
+
+    /** args: {"name":"neo.jpg","minutes":10,"corta":true} → dirección que solo [ip] puede descargar, por un rato. */
+    private fun share(net: Network, ip: String, args: JSONObject): Reply {
+        val bind = wifiIpv4(net) ?: return Reply(Reply.ERROR, msg = "el celular no tiene IPv4 en el Wi-Fi")
+        return fileShare.share(args.optString("name", ""), ip, bind, args.optInt("minutes", FileShare.DEFAULT_MINUTES),
+            short = args.optBoolean("corta", false))
     }
 
     // ---------- interactuar ----------

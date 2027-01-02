@@ -62,12 +62,16 @@ class BridgeService : Service() {
             mailbox = Mailbox(g, settings, version(), { App.dispatcher.execute(it) }, { setState(it) }).also { it.start() }
         }
         running = true
+        if (settings.alexaOn && !App.alexa.running) {
+            Thread({ App.alexa.start()?.let { EventLog.add("error", "Aparatos para Alexa: $it") } }, "alexa-inicio").start()
+        }
         return START_STICKY
     }
 
     override fun onDestroy() {
         mailbox?.stop()
         mailbox = null
+        App.alexa.stop()
         App.statusProvider = null
         App.dispatcher.closeAll()
         running = false

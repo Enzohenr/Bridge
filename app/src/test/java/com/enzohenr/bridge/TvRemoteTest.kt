@@ -32,7 +32,9 @@ class TvRemoteTest {
             TvKey.VOL_UP to "RCKY33  ", TvKey.VOL_DOWN to "RCKY32  ", TvKey.MUTE to "RCKY31  ",
             TvKey.SOURCE to "RCKY36  ", TvKey.MENU to "RCKY38  ", TvKey.BACK to "RCKY45  ",
             TvKey.UP to "RCKY41  ", TvKey.DOWN to "RCKY42  ",
-            TvKey.LEFT to "RCKY43  ", TvKey.RIGHT to "RCKY44  ", TvKey.OK to "RCKY40  ")
+            TvKey.LEFT to "RCKY43  ", TvKey.RIGHT to "RCKY44  ", TvKey.OK to "RCKY40  ",
+            TvKey.MUTE_ON to "MUTE1   ", TvKey.MUTE_OFF to "MUTE2   ",
+            TvKey.HDMI1 to "IAVD1   ", TvKey.HDMI2 to "IAVD2   ", TvKey.HDMI3 to "IAVD3   ", TvKey.HDMI4 to "IAVD4   ")
         assertEquals(keys.keys, SharpLe661u.keys)
         for ((key, frame) in keys) assertArrayEquals((frame + "\r").toByteArray(Charsets.US_ASCII), SharpLe661u.frame(key))
 
@@ -121,5 +123,43 @@ class TvRemoteTest {
         }))
         assertEquals(TvOutcome.NO_ACK, remote.press(tv.id, TvKey.MUTE))
         assertEquals(1, calls)
+    }
+
+    @Test fun volumeExactReadsThenSetsWithinLimits() {
+        val sent = mutableListOf<String>()
+        var level = "27"
+        val remote = TvRemote({ tv }, listOf(TvBinding(SharpLe661u, exchange = { address, frame, allowed ->
+            assertEquals(tv.address, address)
+            assertTrue(allowed())
+            val text = String(frame, Charsets.US_ASCII)
+            sent += text
+            if (text == "VOLM????\r") level else "OK"
+        }) { _, _, _ -> TvOutcome.OK }))
+        assertEquals(VolumeChange(TvOutcome.OK, 27, 32), remote.adjustVolume(tv.id, 5))
+        assertEquals(listOf("VOLM????\r", "VOLM32  \r"), sent)
+        sent.clear(); level = "58"
+        assertEquals(VolumeChange(TvOutcome.OK, 58, 60), remote.adjustVolume(tv.id, 5))
+        assertEquals("VOLM60  \r", sent.last())
+        sent.clear(); level = "3"
+        assertEquals(VolumeChange(TvOutcome.OK, 3, 0), remote.adjustVolume(tv.id, -5))
+        assertEquals("VOLM0   \r", sent.last())
+        sent.clear(); level = "0"
+        assertEquals(VolumeChange(TvOutcome.OK, 0, 0), remote.adjustVolume(tv.id, -5))
+        assertEquals(1, sent.size)
+        sent.clear(); level = "ERR"
+        assertEquals(VolumeChange(TvOutcome.NO_ACK, null, null), remote.adjustVolume(tv.id, 5))
+        assertEquals(1, sent.size)
+        assertThrows(IllegalArgumentException::class.java) { SharpLe661u.volumeFrame(61) }
+    }
+
+    @Test fun volumeExactNeedsInteract() {
+        val listen = Device("net:192.168.10.23", "Televisor", Level.ESCUCHAR, 0, 0,
+            kind = "Televisor", vendor = "Sharp", model = "LC-80LE661U")
+        var calls = 0
+        val remote = TvRemote({ listen }, listOf(TvBinding(SharpLe661u, exchange = { _, _, _ -> calls++; "27" }) { _, _, _ -> TvOutcome.OK }))
+        assertEquals(TvOutcome.PERMISSION, remote.adjustVolume(listen.id, 5).outcome)
+        assertEquals(0, calls)
+        val noExchange = TvRemote({ tv }, listOf(TvBinding(SharpLe661u) { _, _, _ -> TvOutcome.OK }))
+        assertEquals(TvOutcome.UNSUPPORTED, noExchange.adjustVolume(tv.id, 5).outcome)
     }
 }
