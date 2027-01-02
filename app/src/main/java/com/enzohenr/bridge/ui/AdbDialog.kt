@@ -34,7 +34,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
     }
 
     private val adb get() = App.adb
-    private val id = device.id
+    private val devId = device.id
     private lateinit var dialog: Dialog
     private val status = ui.hint("")
     private val banner = ui.text(13f, ui.red, bold = true, s = "").apply { visibility = View.GONE }
@@ -46,7 +46,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
     private var apps: List<AdbCommands.App> = emptyList()
     private var path = "/sdcard"
 
-    private fun level() = App.devices.level(id)
+    private fun level() = App.devices.level(devId)
     private fun interact() = level() == Level.INTERACTUAR
 
     fun show() {
@@ -63,7 +63,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
         body.addView(banner)
         body.addView(status.apply { setPadding(0, ui.dp(6), 0, ui.dp(6)) })
         val connect = ui.secondary("Conectar") { connect() }
-        val cut = ui.secondary("Cortar", ui.red) { adb.disconnect(id) }
+        val cut = ui.secondary("Cortar", ui.red) { adb.disconnect(devId) }
         body.addView(ui.row(portField.apply { layoutParams = LinearLayout.LayoutParams(ui.dp(90), -2) },
             connect.apply { layoutParams = ui.weight(0, 8) }, cut.apply { layoutParams = ui.weight(0) }))
         body.addView(tabs.apply { layoutParams = ui.full(10) })
@@ -75,7 +75,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
             setOnDismissListener {
                 adb.listener = null
                 pendingPick = null
-                if (adb.status(id) == AdbHost.Status.CONNECTED)
+                if (adb.status(devId) == AdbHost.Status.CONNECTED)
                     ui.toast("La depuración sigue abierta en ${device.displayName}. Córtala o apaga el interruptor cuando termines.")
             }
         }
@@ -92,14 +92,14 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
     }
 
     private fun refreshStatus() {
-        val st = adb.status(id)
+        val st = adb.status(devId)
         banner.visibility = if (st == AdbHost.Status.CONNECTED) View.VISIBLE else View.GONE
         banner.text = "● Depuración activa: este aparato acepta órdenes de Bridge. Córtala al terminar."
         status.text = when {
-            !adb.enabled(id) -> "El interruptor de depuración por red está apagado (en la ficha del aparato)."
+            !adb.enabled(devId) -> "El interruptor de depuración por red está apagado (en la ficha del aparato)."
             level() == Level.BLOQUEADO -> "Este aparato está Bloqueado."
             st == AdbHost.Status.OFF -> "Sin conexión. " + if (interact()) "Interactuar: puede leer, mandar teclas e instalar." else "Escuchar: solo lee."
-            else -> adb.message(id)
+            else -> adb.message(devId)
         }
     }
 
@@ -107,7 +107,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
         val port = portField.text.toString().toIntOrNull() ?: 5555
         status.text = "Conectando…"
         thread(name = "adb-conectar") {
-            val r = adb.connect(id, port)
+            val r = adb.connect(devId, port)
             ui.a.runOnUiThread { if (dialog.isShowing) { refreshStatus(); if (r.ok) paintTabs() } }
         }
     }
@@ -138,9 +138,9 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
         val out = ui.mono(13f)
         val col = ui.column(
             ui.secondary("Leer datos del aparato") {
-                background("Leyendo", { adb.info(id) }) { r ->
+                background("Leyendo", { adb.info(devId) }) { r ->
                     if (r.ok) AdbCommands.info(r.data).let { i ->
-                        out.text = "Marca: ${i.maker}\nModelo: ${i.model}\nAndroid: ${i.android}\nChip: ${i.chip}\nVersión: ${i.build}\n\n${adb.banner(id)}"
+                        out.text = "Marca: ${i.maker}\nModelo: ${i.model}\nAndroid: ${i.android}\nChip: ${i.chip}\nVersión: ${i.build}\n\n${adb.banner(devId)}"
                     }
                 }
             }, out,
@@ -182,7 +182,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
             .setMessage("Se instala tal cual en el aparato (${size / 1024} KB). Instala solo apps de las que confíes.")
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Instalar") { _, _ ->
-                background("Instalando $name", { cr.openInputStream(uri)!!.use { adb.install(id, name, size, it) } }) { r ->
+                background("Instalando $name", { cr.openInputStream(uri)!!.use { adb.install(devId, name, size, it) } }) { r ->
                     ui.toast(if (r.ok) r.data.trim().ifBlank { "Listo" } else r.message)
                 }
             }.show()
@@ -193,7 +193,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
         AlertDialog.Builder(ui.a).setTitle("¿Cerrar la depuración en ${device.displayName}?")
             .setMessage("El aparato deja de aceptar la depuración. Bridge no puede volver a abrirla sola: hay que activarla a mano en el aparato.")
             .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Cerrar depuración") { _, _ -> background("Cerrando", { adb.closeOnDevice(id) }) { ui.toast(it.message) } }
+            .setPositiveButton("Cerrar depuración") { _, _ -> background("Cerrando", { adb.closeOnDevice(devId) }) { ui.toast(it.message) } }
             .show()
     }
 
@@ -220,7 +220,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
         val load = ui.secondary("Leer apps") {
             status.text = "Leyendo apps…"
             thread(name = "adb-apps") {
-                val (r, l) = adb.apps(id)
+                val (r, l) = adb.apps(devId)
                 ui.a.runOnUiThread { if (dialog.isShowing) { refreshStatus(); if (r.ok) { apps = l; paint() } else status.text = r.message } }
             }
         }
@@ -241,11 +241,11 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
     private fun appActions(a: AdbCommands.App, repaint: () -> Unit) {
         if (!interact()) { ui.toast("Para cambiar apps necesita Interactuar en Permiso."); return }
         val options = ArrayList<Pair<String, () -> Unit>>()
-        if (a.removed) options += "Devolver la app" to { confirm(a, "devolver", "Vuelve a dejarla instalada para el usuario.") { adb.restore(id, a.pkg) } }
-        else if (a.disabled) options += "Activar" to { confirm(a, "activar", "Vuelve a funcionar como antes.") { adb.enable(id, a.pkg) } }
+        if (a.removed) options += "Devolver la app" to { confirm(a, "devolver", "Vuelve a dejarla instalada para el usuario.") { adb.restore(devId, a.pkg) } }
+        else if (a.disabled) options += "Activar" to { confirm(a, "activar", "Vuelve a funcionar como antes.") { adb.enable(devId, a.pkg) } }
         else {
-            options += "Desactivar" to { confirm(a, "desactivar", "La app deja de funcionar, pero sigue en el aparato. Se puede volver a activar desde aquí. Desactivar una app del sistema puede dejar algo del aparato sin funcionar.") { adb.disable(id, a.pkg) } }
-            options += "Quitar para el usuario" to { confirm(a, "quitar", "Se quita para el usuario, pero el aparato guarda una copia: se puede devolver desde aquí. Un restablecimiento de fábrica la vuelve a poner.") { adb.uninstall(id, a.pkg) } }
+            options += "Desactivar" to { confirm(a, "desactivar", "La app deja de funcionar, pero sigue en el aparato. Se puede volver a activar desde aquí. Desactivar una app del sistema puede dejar algo del aparato sin funcionar.") { adb.disable(devId, a.pkg) } }
+            options += "Quitar para el usuario" to { confirm(a, "quitar", "Se quita para el usuario, pero el aparato guarda una copia: se puede devolver desde aquí. Un restablecimiento de fábrica la vuelve a poner.") { adb.uninstall(devId, a.pkg) } }
         }
         AlertDialog.Builder(ui.a).setTitle(a.pkg).setItems(options.map { it.first }.toTypedArray()) { _, i -> options[i].second() }
             .setNegativeButton("Cancelar", null).show()
@@ -270,7 +270,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
         fun load() {
             where.text = path
             list.removeAllViews()
-            background("Leyendo $path", { adb.list(id, path) }) { r ->
+            background("Leyendo $path", { adb.list(devId, path) }) { r ->
                 list.removeAllViews()
                 if (path != "/") list.addView(ui.link("⬆ Subir") { path = path.trimEnd('/').substringBeforeLast('/').ifBlank { "/" }; load() })
                 if (!r.ok) return@background
@@ -294,8 +294,8 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
     private fun keysPage(): View {
         val col = ui.column(ui.hint(if (interact()) "Cada tecla se manda por la depuración." else "Necesita Interactuar en Permiso."))
         col.addView(ui.row(
-            ui.secondary("Ajustes de Android") { background("Abriendo Ajustes", { adb.openSettings(id) }) }.apply { layoutParams = ui.weight(0, 8) },
-            ui.secondary("Opciones de desarrollador") { background("Abriendo", { adb.openDeveloper(id) }) }.apply { layoutParams = ui.weight(0) },
+            ui.secondary("Ajustes de Android") { background("Abriendo Ajustes", { adb.openSettings(devId) }) }.apply { layoutParams = ui.weight(0, 8) },
+            ui.secondary("Opciones de desarrollador") { background("Abriendo", { adb.openDeveloper(devId) }) }.apply { layoutParams = ui.weight(0) },
         ))
         val rows = listOf(
             listOf(AdbCommands.Key.UP), listOf(AdbCommands.Key.LEFT, AdbCommands.Key.OK, AdbCommands.Key.RIGHT), listOf(AdbCommands.Key.DOWN),
@@ -307,7 +307,7 @@ internal class AdbDialog(private val ui: Ui, private val device: Device) {
             col.addView(ui.row().apply {
                 gravity = Gravity.CENTER; layoutParams = ui.full(6)
                 keys.forEachIndexed { i, k ->
-                    addView(ui.secondary(k.label) { background(k.label, { adb.key(id, k) }) { r -> if (!r.ok) ui.toast(r.message) } }.apply {
+                    addView(ui.secondary(k.label) { background(k.label, { adb.key(devId, k) }) { r -> if (!r.ok) ui.toast(r.message) } }.apply {
                         isAllCaps = false; isEnabled = interact(); alpha = if (interact()) 1f else .5f
                         layoutParams = if (keys.size == 1) LinearLayout.LayoutParams(ui.dp(120), -2) else ui.weight(0, if (i < keys.lastIndex) 8 else 0)
                     })
