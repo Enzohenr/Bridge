@@ -46,8 +46,8 @@ import javax.net.ssl.X509TrustManager
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
     override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
-        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa", "adb", "adbtecla", "ftp")
-    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard", "alexa")
+        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa", "adb", "adbtecla", "ftp", "apk")
+    override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard", "alexa", "apk")
     override val listenOps = setOf("info", "ports", "get", "open", "read", "close", "adb", "ftp")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
@@ -97,6 +97,8 @@ class NetTransport(private val ctx: Context) : Transport {
             "unshare" -> return fileShare.unshare()
             "reports" -> return fileShare.reports(cmd.args.optInt("max", 100), cmd.args.optBoolean("clear", false))
             "heard" -> return heard()
+            "apk" -> return App.apkReport?.let { Reply(Reply.OK, JSONObject().put("informe", it)) }
+                ?: Reply(Reply.ERROR, msg = "no hay una revisión de APK dejada para el buzón")
             "alexa" -> return Reply(Reply.OK, App.alexa.bridge.status()
                 .put("interruptor", Settings(ctx).alexaOn)
                 .put("tele", App.alexa.targetTv()?.id ?: JSONObject.NULL)

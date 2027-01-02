@@ -38,6 +38,8 @@ object App {
     lateinit var adb: AdbHost
     /** Explorador FTP de aparatos (0.12.0). */
     lateinit var ftp: FtpHost
+    /** Último «Revisar APK» que el usuario dejó para el buzón (solo texto). */
+    @Volatile var apkReport: String? = null
         private set
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan

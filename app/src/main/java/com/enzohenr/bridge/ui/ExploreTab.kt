@@ -137,6 +137,9 @@ class ExploreTab(private val ui: Ui, private val focus: () -> Unit) : Tab {
         markCard,
         consoleCard,
         ui.card(ui.title("En vivo"), reportRow, live),
+        ui.card(ui.title("Revisar APK (sin instalar)"),
+            ui.hint("Lee un APK del celular sin instalarlo: paquete, versión, si es un pedazo de otra app, permisos y firma."),
+            ui.secondary("Elegir APK") { ApkReview(ui).pick() }),
     )
 
     override fun onShow() = refresh()

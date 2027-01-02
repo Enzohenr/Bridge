@@ -8,6 +8,7 @@ import android.net.Uri
 internal object Picks {
     const val FTP_SAVE = 73
     const val FTP_UPLOAD = 74
+    const val APK_REVIEW = 75
     private val pending = HashMap<Int, (Uri) -> Unit>()
 
     @Suppress("DEPRECATION")
@@ -18,7 +19,7 @@ internal object Picks {
 
     /** true si el resultado era de aquí. */
     fun deliver(code: Int, ok: Boolean, uri: Uri?): Boolean {
-        val cb = pending.remove(code) ?: return code == FTP_SAVE || code == FTP_UPLOAD
+        val cb = pending.remove(code) ?: return code == FTP_SAVE || code == FTP_UPLOAD || code == APK_REVIEW
         if (ok && uri != null) cb(uri)
         return true
     }
