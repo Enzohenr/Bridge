@@ -92,7 +92,10 @@ class MainActivity : Activity() {
         val brand = ui.row(
             ui.iconTile(Glyph.BRIDGE, 38, 23),
             ui.text(26f, ui.white, bold = true, s = "Bridge"),
-        ).apply { setPadding(0, 0, 0, ui.dp(8)) }
+            ui.text(12f, ui.grey, s = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()?.let { "  $it" } ?: "").apply {
+                contentDescription = "Versión"
+            },
+        ).apply { setPadding(0, 0, 0, ui.dp(8)); gravity = Gravity.CENTER_VERTICAL }
         bridgeStatus.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         val livePanel = ui.row(bridgeStatus, stopButton).apply {
             background = ui.surface(ui.card)
