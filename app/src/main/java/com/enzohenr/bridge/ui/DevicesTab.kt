@@ -501,7 +501,7 @@ class DevicesTab(
             visibility = View.GONE
         }
         val identity = if (isTv) identificationCard(d, info) else View(ui.a).apply { visibility = View.GONE }
-        return ui.column(remote, btKeyboardCard(d), adbCard(d), permission, identity, evidence,
+        return ui.column(remote, btKeyboardCard(d), adbCard(d), ftpCard(d), permission, identity, evidence,
             ui.primary("Explorar registro") { showCatalog(d) }.apply {
                 isAllCaps = false
                 compoundDrawablePadding = ui.dp(7)
@@ -716,6 +716,30 @@ class DevicesTab(
         }
         val card = ui.card(ui.title("Depuración por red"), sw, ui.hint(hint).apply { if (active) setTextColor(ui.red) })
         if (on) card.addView(ui.secondary("Abrir depuración") { AdbDialog(ui, d).show() }.apply {
+            isAllCaps = false
+            minHeight = ui.dp(48); minimumHeight = ui.dp(48)
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
+        })
+        return card
+    }
+
+    /** Explorador FTP (0.12.0): interruptor propio por aparato, apagado por defecto. */
+    private fun ftpCard(d: Device): View {
+        if (demo || d.transport != "net") return View(ui.a).apply { visibility = View.GONE }
+        val on = App.ftp.enabled(d.id)
+        val sw = android.widget.Switch(ui.a).apply {
+            text = "Explorador FTP"
+            setTextColor(ui.white)
+            isChecked = on
+            setOnCheckedChangeListener { _, value -> App.ftp.setEnabled(d.id, value); refreshList() }
+        }
+        val hint = when {
+            !on -> "Apagado. Para aparatos que comparten sus carpetas por FTP: ver y descargar (Escuchar), y subir, renombrar o borrar (Interactuar)."
+            App.ftp.connected(d.id) -> "● Conectado. Córtalo al terminar y detén el servicio en el aparato."
+            else -> "Encendido, sin conexión. La clave se escribe al conectar y no se guarda."
+        }
+        val card = ui.card(ui.title("Explorador FTP"), sw, ui.hint(hint).apply { if (App.ftp.connected(d.id)) setTextColor(ui.red) })
+        if (on) card.addView(ui.secondary("Abrir explorador") { FtpDialog(ui, d).show() }.apply {
             isAllCaps = false
             minHeight = ui.dp(48); minimumHeight = ui.dp(48)
             layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }

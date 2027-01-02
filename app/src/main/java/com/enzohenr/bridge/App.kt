@@ -36,6 +36,8 @@ object App {
     lateinit var hidRemote: HidRemote
     /** Depuración por red de aparatos Android (0.11.0). */
     lateinit var adb: AdbHost
+    /** Explorador FTP de aparatos (0.12.0). */
+    lateinit var ftp: FtpHost
         private set
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
@@ -80,6 +82,7 @@ object App {
         alexa = AlexaHost(app, Settings(app))
         hidRemote = HidRemote(app, Settings(app))
         adb = AdbHost(app, Settings(app))
+        ftp = FtpHost(app, Settings(app))
     }
 
     /** Detiene cualquier exploración y cierra todas las conexiones. */
@@ -88,6 +91,7 @@ object App {
         alexa.stop()
         hidRemote.stop()
         adb.disconnectAll()
+        ftp.disconnectAll()
         val changed = devices.downgradeAll()
         sharpTvLan.cancel()
         sharpIdentityLan.cancel()

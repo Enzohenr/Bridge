@@ -46,9 +46,9 @@ import javax.net.ssl.X509TrustManager
 class NetTransport(private val ctx: Context) : Transport {
     override val name = "net"
     override val ops = listOf("discover", "local", "info", "ports", "get", "open", "read", "close", "write", "udp", "http",
-        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa", "adb", "adbtecla")
+        "put", "files", "drop", "share", "unshare", "reports", "listen", "heard", "alexa", "adb", "adbtecla", "ftp")
     override val generalOps = setOf("discover", "local", "put", "files", "drop", "unshare", "reports", "listen", "heard", "alexa")
-    override val listenOps = setOf("info", "ports", "get", "open", "read", "close", "adb")
+    override val listenOps = setOf("info", "ports", "get", "open", "read", "close", "adb", "ftp")
 
     override fun refuseDev(dev: String): String? = NetGuard.refuseAddress(dev)
 
@@ -121,6 +121,7 @@ class NetTransport(private val ctx: Context) : Transport {
             "udp" -> udp(net, ip, cmd.args)
             "share" -> share(net, ip, cmd.args)
             "adb" -> adb("net:$ip", cmd.args)
+            "ftp" -> ftp("net:$ip", cmd.args)
             "adbtecla" -> {
                 val k = AdbCommands.Key.parse(cmd.args.optString("tecla")) ?: return Reply(Reply.MAL_FORMADO, msg = "tecla desconocida")
                 App.adb.key("net:$ip", k, origin = "buzón").let { Reply(if (it.ok) Reply.OK else Reply.ERROR, JSONObject().put("salida", it.data), msg = it.message) }
@@ -152,6 +153,18 @@ class NetTransport(private val ctx: Context) : Transport {
             "ls" -> out(App.adb.list(id, args.optString("ruta", "/sdcard")))
             else -> Reply(Reply.MAL_FORMADO, msg = "que: estado | conectar | cortar | info | apps | ls")
         }
+    }
+
+    /** Explorador FTP desde el buzón: solo estado y listar (conectar, la clave y lo demás van en la pantalla). */
+    private fun ftp(id: String, args: JSONObject): Reply = when (args.optString("que", "estado")) {
+        "estado" -> Reply(Reply.OK, App.ftp.statusJson(id))
+        "ls" -> App.ftp.list(id, args.optString("ruta", "/")).let { (o, list) ->
+            if (!o.ok) Reply(Reply.ERROR, msg = o.message)
+            else Reply(Reply.OK, JSONObject().put("ruta", args.optString("ruta", "/")).put("archivos", JSONArray(list.orEmpty().map {
+                JSONObject().put("nombre", it.name).put("carpeta", it.dir).put("tamano", it.size)
+            })))
+        }
+        else -> Reply(Reply.MAL_FORMADO, msg = "que: estado | ls")
     }
 
     // ---------- red del celular ----------

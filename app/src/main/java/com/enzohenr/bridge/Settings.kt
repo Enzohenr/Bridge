@@ -61,6 +61,16 @@ class Settings(ctx: Context) {
         get() = p.getStringSet("adb_on", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("adb_on", v.toSet()).apply()
 
+    /** Aparatos con el interruptor del explorador FTP encendido (apagado por defecto). */
+    var ftpOn: Set<String>
+        get() = p.getStringSet("ftp_on", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("ftp_on", v.toSet()).apply()
+
+    /** Usuario y puerto del FTP de cada aparato. La clave no se guarda. */
+    fun ftpUser(id: String): String = p.getString("ftp_user_$id", null) ?: ""
+    fun ftpPort(id: String): Int = p.getInt("ftp_port_$id", 3922)
+    fun setFtpLogin(id: String, user: String, port: Int) = p.edit().putString("ftp_user_$id", user).putInt("ftp_port_$id", port).apply()
+
     var alexaConfig: String?
         get() = p.getString("alexa_config", null)
         set(v) = p.edit().putString("alexa_config", v).apply()

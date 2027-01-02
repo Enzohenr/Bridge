@@ -180,6 +180,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (com.enzohenr.bridge.ui.Picks.deliver(requestCode, resultCode == RESULT_OK, data?.data)) return
         if (requestCode == com.enzohenr.bridge.ui.AdbDialog.REQ_APK) {
             val pick = com.enzohenr.bridge.ui.AdbDialog.pendingPick
             com.enzohenr.bridge.ui.AdbDialog.pendingPick = null
