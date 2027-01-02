@@ -32,6 +32,7 @@ object App {
 
     /** Aparatos para Alexa (enchufes imitados). */
     internal lateinit var alexa: AlexaHost
+        private set
     /** El celular como teclado y mouse Bluetooth (0.10.0). */
     lateinit var hidRemote: HidRemote
     /** Depuración por red de aparatos Android (0.11.0). */
@@ -40,7 +41,6 @@ object App {
     lateinit var ftp: FtpHost
     /** Último «Revisar APK» que el usuario dejó para el buzón (solo texto). */
     @Volatile var apkReport: String? = null
-        private set
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
     lateinit var reports: File
