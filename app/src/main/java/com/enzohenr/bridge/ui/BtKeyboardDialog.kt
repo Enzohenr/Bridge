@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -58,23 +59,43 @@ internal class BtKeyboardDialog(private val ui: Ui, private val device: Device) 
         connectButton = ui.secondary("Conectar…") { chooseHost() }
         body.addView(ui.row(visible.apply { layoutParams = ui.weight(0, 8) }, connectButton.apply { layoutParams = ui.weight(0) }))
 
-        body.addView(keyRow(12, HidKey.UP))
-        body.addView(keyRow(6, HidKey.LEFT, HidKey.OK, HidKey.RIGHT))
-        body.addView(keyRow(6, HidKey.DOWN))
-        body.addView(keyRow(14, HidKey.BACK, HidKey.HOME, HidKey.MENU))
-        body.addView(keyRow(8, HidKey.VOL_DOWN, HidKey.MUTE, HidKey.VOL_UP))
-        body.addView(keyRow(8, HidKey.PLAY_PAUSE, HidKey.POWER))
-        body.addView(ui.label("Touchpad: arrastra para mover, toca para hacer clic, dos dedos para la rueda"))
-        body.addView(touchpad())
-
-        val scroll = ScrollView(ui.a).apply {
-            isVerticalScrollBarEnabled = false
-            background = ui.surface(ui.bg, ui.edge, radius = 30)
-            addView(body)
+        // Dos pestañas fijas: nada de la pantalla se desplaza mientras se usa el touchpad.
+        val keys = ui.column().apply {
+            addView(keyRow(6, HidKey.UP))
+            addView(keyRow(6, HidKey.LEFT, HidKey.OK, HidKey.RIGHT))
+            addView(keyRow(6, HidKey.DOWN))
+            addView(keyRow(14, HidKey.BACK, HidKey.HOME, HidKey.MENU))
+            addView(keyRow(8, HidKey.VOL_DOWN, HidKey.MUTE, HidKey.VOL_UP))
+            addView(keyRow(8, HidKey.PLAY_PAUSE, HidKey.POWER))
         }
+        val keysPage = ScrollView(ui.a).apply { isVerticalScrollBarEnabled = false; addView(keys) }
+        val padPage = ui.column(
+            ui.hint("Arrastra para mover · toca para clic · dos dedos para la rueda"),
+            touchpad(),
+            keyRow(8, HidKey.BACK, HidKey.HOME, HidKey.OK),
+        ).apply { visibility = View.GONE }
+        val pages = FrameLayout(ui.a).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = ui.dp(10) }
+            addView(keysPage, FrameLayout.LayoutParams(-1, -1))
+            addView(padPage, FrameLayout.LayoutParams(-1, -1))
+        }
+        val tabs = ui.row().apply { layoutParams = ui.full(12) }
+        fun paintTabs(onPad: Boolean) {
+            tabs.removeAllViews()
+            keysPage.visibility = if (onPad) View.GONE else View.VISIBLE
+            padPage.visibility = if (onPad) View.VISIBLE else View.GONE
+            tabs.addView(ui.chip("Botones", ui.accent, !onPad) { paintTabs(false) }.apply { layoutParams = ui.weight(0, 8) })
+            tabs.addView(ui.chip("Touchpad", ui.accent, onPad) { paintTabs(true) }.apply { layoutParams = ui.weight(0) })
+        }
+        paintTabs(false)
+        body.addView(tabs)
+        body.addView(pages)
+
+        val height = (ui.a.resources.displayMetrics.heightPixels * .9f).toInt()
+        body.background = ui.surface(ui.bg, ui.edge, radius = 30)
         dialog = Dialog(ui.a).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
-            setContentView(scroll)
+            setContentView(body)
             setOnDismissListener { hid.listener = null; hid.stop() }
         }
         dialog.show()
@@ -82,7 +103,7 @@ internal class BtKeyboardDialog(private val ui: Ui, private val device: Device) 
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             setDimAmount(.62f)
-            setLayout(minOf(ui.a.resources.displayMetrics.widthPixels, ui.dp(460)), (ui.a.resources.displayMetrics.heightPixels * .92f).toInt())
+            setLayout(minOf(ui.a.resources.displayMetrics.widthPixels, ui.dp(460)), height)
         }
         hid.listener = { ui.a.runOnUiThread { if (dialog.isShowing) refresh() } }
         if (askPermissions()) hid.start()
@@ -167,12 +188,13 @@ internal class BtKeyboardDialog(private val ui: Ui, private val device: Device) 
             gravity = Gravity.CENTER
             setTextColor(ui.grey)
             background = ui.surface(ui.card, ui.edge, radius = 20)
-            layoutParams = LinearLayout.LayoutParams(-1, ui.dp(190)).apply { topMargin = ui.dp(4) }
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = ui.dp(8) }
             contentDescription = "Touchpad del mouse"
         }
         var lastX = 0f; var lastY = 0f; var downAt = 0L; var travel = 0f; var fingers = 1
         var restX = 0f; var restY = 0f
-        pad.setOnTouchListener { _, e ->
+        pad.setOnTouchListener { v, e ->
+            v.parent?.requestDisallowInterceptTouchEvent(true)
             if (!enabled()) return@setOnTouchListener true
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { lastX = e.x; lastY = e.y; downAt = e.eventTime; travel = 0f; fingers = 1 }

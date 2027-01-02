@@ -33,6 +33,10 @@ ofrecerse como teclado. Cada tecla y cada conexión quedan en el Registro; el mo
 
 Touchpad: arrastrar mueve el puntero, un toque es clic, dos dedos mueven la rueda.
 
+Desde la 0.10.1 la pantalla tiene dos pestañas fijas, **Botones** y **Touchpad**, y no se desplaza: en la 0.10.0
+el touchpad quedaba bajo los botones y al arrastrar se corría la pantalla (Enzo, 2 ene). El touchpad ocupa casi
+toda la pestaña y trae debajo Atrás, Inicio y OK.
+
 ## Límites
 
 - Algunos fabricantes desactivan este perfil. Si el celular no lo permite, la pantalla lo dice
