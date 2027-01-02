@@ -2,7 +2,7 @@
 
 Pedido el 2 de enero de 2027 para revisar un APK de 3,9 MB que apareció en la carpeta Download del proyector.
 
-Explorar → «Revisar APK (sin instalar)» → elegir un archivo del celular. Bridge lo copia a su caché, lo lee y borra la copia:
+Ajustes → «Revisar APK (sin instalar)» → «Elegir APK» (desde la 0.13.1; también sigue en Aparatos → «Herramientas existentes», al final de la lista). La pestaña Explorar no está en la barra de abajo. Bridge lo copia a su caché, lo lee y borra la copia:
 
 - Paquete, versión, Android mínimo.
 - Si es un pedazo (split) de otra app y de cuál (`split`, `configForSplit`), y si trae código propio (`classes.dex`).

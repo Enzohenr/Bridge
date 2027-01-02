@@ -38,6 +38,14 @@ class SettingsTab(private val ui: Ui, private val settings: Settings, private va
     override val view: View = ui.column(
         alexa.view,
         ui.card(
+            ui.title("Revisar APK (sin instalar)"),
+            ui.hint("Lee un APK del celular sin instalarlo: paquete, versión, si es un pedazo de otra app, permisos y firma."),
+            ui.secondary("Elegir APK") { ApkReview(ui).pick() }.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2)
+                minimumHeight = ui.dp(48)
+            },
+        ),
+        ui.card(
             ui.title("Apariencia"),
             ui.hint("Tema actual: ${settings.theme.label}"),
             ui.secondary("Cambiar paleta") { chooseTheme() }.apply {
