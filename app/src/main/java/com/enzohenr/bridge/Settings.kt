@@ -51,6 +51,11 @@ class Settings(ctx: Context) {
         set(v) = p.edit().putBoolean("alexa_on", v).apply()
 
     /** Nombres, activos y entradas de los aparatos para Alexa (JSON, ver [AlexaDevice.parse]). */
+    /** Último aparato con que se conectó el teclado Bluetooth (dirección). */
+    var hidHost: String
+        get() = p.getString("hid_host", null) ?: ""
+        set(v) = p.edit().putString("hid_host", v).apply()
+
     var alexaConfig: String?
         get() = p.getString("alexa_config", null)
         set(v) = p.edit().putString("alexa_config", v).apply()

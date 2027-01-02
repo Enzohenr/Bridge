@@ -501,7 +501,7 @@ class DevicesTab(
             visibility = View.GONE
         }
         val identity = if (isTv) identificationCard(d, info) else View(ui.a).apply { visibility = View.GONE }
-        return ui.column(remote, permission, identity, evidence,
+        return ui.column(remote, btKeyboardCard(d), permission, identity, evidence,
             ui.primary("Explorar registro") { showCatalog(d) }.apply {
                 isAllCaps = false
                 compoundDrawablePadding = ui.dp(7)
@@ -681,6 +681,20 @@ class DevicesTab(
             })
         }
         return card
+    }
+
+    /** Teclado y mouse Bluetooth (0.10.0): para proyectores o TV Android sin control. */
+    private fun btKeyboardCard(d: Device): View {
+        if (demo || !looksLikeTv(d)) return View(ui.a).apply { visibility = View.GONE }
+        val hint = if (d.level != Level.INTERACTUAR) "Activa Interactuar en Permiso para usar las teclas."
+        else "El celular se empareja por Bluetooth como teclado y mouse: flechas, OK, Atrás, Inicio, volumen y touchpad."
+        return ui.card(ui.title("Control por Bluetooth"), ui.hint(hint), ui.secondary("Abrir teclado y mouse") {
+            BtKeyboardDialog(ui, d).show()
+        }.apply {
+            isAllCaps = false
+            minHeight = ui.dp(48); minimumHeight = ui.dp(48)
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dp(6) }
+        })
     }
 
     private fun chooseTvProfile(d: Device) {

@@ -32,6 +32,8 @@ object App {
 
     /** Aparatos para Alexa (enchufes imitados). */
     internal lateinit var alexa: AlexaHost
+    /** El celular como teclado y mouse Bluetooth (0.10.0). */
+    lateinit var hidRemote: HidRemote
         private set
     private lateinit var sharpIdentityLan: SharpTvLan
     private lateinit var sharpTvLan: SharpTvLan
@@ -74,12 +76,14 @@ object App {
         tvIdentification = TvIdentification(devices::get, listOf(SharpLe661Identity(sharpIdentityLan::query)))
         tvRemote = TvRemote(devices::get, listOf(TvBinding(SharpLe661u, exchange = sharpTvLan::exchange, send = sharpTvLan::send)))
         alexa = AlexaHost(app, Settings(app))
+        hidRemote = HidRemote(app, Settings(app))
     }
 
     /** Detiene cualquier exploración y cierra todas las conexiones. */
     fun cutAll(): Int {
         explorer?.stop()
         alexa.stop()
+        hidRemote.stop()
         val changed = devices.downgradeAll()
         sharpTvLan.cancel()
         sharpIdentityLan.cancel()
